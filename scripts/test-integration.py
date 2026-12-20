@@ -400,7 +400,7 @@ def test_ios_ui(directory, simulator):
     log = ROOT / "build/ios-ui-transfer.log"
     def transfer_folder():
         container = Path(subprocess.check_output(["xcrun", "simctl", "get_app_container", simulator,
-                                                 "com.vitadrop.prototype", "data"], text=True).strip())
+                                                 "com.pedrocouto.vitadrop", "data"], text=True).strip())
         return container / "Library/Application Support/VitaDrop"
 
     with log.open("w") as stream:
@@ -428,7 +428,7 @@ def test_ios_ui(directory, simulator):
             print("PASS iOS UI: pairing, send action, verified delivery and independent SHA-256", flush=True)
         finally:
             receiver.stop()
-            subprocess.run(["xcrun", "simctl", "terminate", simulator, "com.vitadrop.prototype"],
+            subprocess.run(["xcrun", "simctl", "terminate", simulator, "com.pedrocouto.vitadrop"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             for location in {folder, transfer_folder()}:
                 record = location / "transfer.json"

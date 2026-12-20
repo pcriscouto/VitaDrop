@@ -1,6 +1,6 @@
 name: VitaDrop
 options:
-  bundleIdPrefix: com.vitadrop
+  bundleIdPrefix: com.pedrocouto
   deploymentTarget:
     iOS: '18.0'
 settings:
@@ -19,7 +19,7 @@ targets:
     sources: [VitaDrop]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype
+        PRODUCT_BUNDLE_IDENTIFIER: com.pedrocouto.vitadrop
         INFOPLIST_KEY_CFBundleDisplayName: VitaDrop
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: 'O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.'
         INFOPLIST_KEY_NSCameraUsageDescription: 'A câmera lê o QR de pareamento exibido pelo seu PS Vita.'
@@ -43,7 +43,7 @@ targets:
       - target: VitaDrop
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.pedrocouto.vitadrop.tests
   VitaDropUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -52,7 +52,7 @@ targets:
       - target: VitaDrop
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.pedrocouto.vitadrop.uitests
 schemes:
   VitaDrop:
     build:
