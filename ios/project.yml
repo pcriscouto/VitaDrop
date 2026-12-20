@@ -1,0 +1,72 @@
+name: VitaDrop
+options:
+  bundleIdPrefix: com.vitadrop
+  deploymentTarget:
+    iOS: '18.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    DEVELOPMENT_TEAM: ''
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    IPHONEOS_DEPLOYMENT_TARGET: '18.0'
+    MARKETING_VERSION: '0.1.11'
+    CURRENT_PROJECT_VERSION: '111'
+targets:
+  VitaDrop:
+    type: application
+    platform: iOS
+    sources: [VitaDrop]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype
+        INFOPLIST_KEY_CFBundleDisplayName: VitaDrop
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: 'O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.'
+        INFOPLIST_KEY_NSCameraUsageDescription: 'A câmera lê o QR de pareamento exibido pelo seu PS Vita.'
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: '1'
+    info:
+      path: VitaDrop/Info.plist
+      properties:
+        CFBundleDisplayName: VitaDrop
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: 'O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.'
+        NSCameraUsageDescription: 'A câmera lê o QR de pareamento exibido pelo seu PS Vita.'
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UILaunchScreen: {}
+  VitaDropTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [VitaDropTests]
+    dependencies:
+      - target: VitaDrop
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype.tests
+  VitaDropUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [VitaDropUITests]
+    dependencies:
+      - target: VitaDrop
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vitadrop.prototype.uitests
+schemes:
+  VitaDrop:
+    build:
+      targets:
+        VitaDrop: all
+        VitaDropTests: [test]
+    test:
+      config: Debug
+      targets: [VitaDropTests]
+  VitaDropHardware:
+    build:
+      targets:
+        VitaDrop: all
+        VitaDropUITests: [test]
+    test:
+      config: Release
+      targets: [VitaDropUITests]

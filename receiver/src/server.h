@@ -1,0 +1,38 @@
+#ifndef VITADROP_SERVER_H
+#define VITADROP_SERVER_H
+#include "storage.h"
+typedef enum {
+  VD_READY,
+  VD_PAIR_REQUEST,
+  VD_FILE_REQUEST,
+  VD_SESSION_REQUEST,
+  VD_RECEIVING,
+  VD_DONE,
+  VD_ERROR
+} Phase;
+typedef struct {
+  Phase phase;
+  char qr[350], ip[16], filename[VD_NAME_MAX + 1], message[160], destination[VD_PATH_MAX], transfer_id[33];
+  uint64_t size, offset, pair_expiry_ms, confirmation_expiry_ms;
+  uint16_t port;
+  bool paired, session_active, verifying;
+  uint64_t verify_done, verify_total;
+} Snapshot;
+typedef struct Server Server;
+typedef struct {
+  const char *stage, *operation;
+  int code, platform_code;
+} StartupDiagnostic;
+Server *server_create(const char *base, const char *bind_ip,
+                      const char *display_ip, uint16_t port, bool auto_confirm,
+                      uint64_t test_pair_lifetime_ms,
+                      StartupDiagnostic *diagnostic);
+void server_run(Server *server);
+void server_stop(Server *server);
+void server_destroy(Server *server);
+void server_snapshot(Server *server, Snapshot *out);
+void server_decide(Server *server, bool accept);
+int server_refresh_pair(Server *server);
+bool server_idle(Server *server);
+int server_move_last(Server *server, const char *id, const char *directory);
+#endif

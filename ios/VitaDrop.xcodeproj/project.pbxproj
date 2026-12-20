@@ -1,0 +1,664 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0E9C7E9757076F777381D4C0 /* TransferError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3246CD18E22F8CA3EE314BA5 /* TransferError.swift */; };
+		16E26DDBC960BC30054D5BA4 /* RemoteDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */; };
+		3231E0168FF441F2B70D5DA5 /* DeviceKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3741ADAD128D166B2406CB11 /* DeviceKeychain.swift */; };
+		380EF79C5F7BEF9D94D42CFB /* DestinationPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */; };
+		3E51D8FBF7051AC4878C6973 /* TransferClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC24293E098A52D77483DCDE /* TransferClient.swift */; };
+		41FFA7251202CEDEEA3D9F74 /* BatchImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42E8434790FE56828DFEB18 /* BatchImporter.swift */; };
+		49EB76B8D4B2EA0ECAB5FB65 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 233A17D4F9CB2F74323A19A3 /* QRScanner.swift */; };
+		51F8DF524EDBB59E08D251B9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 81977DFEE876EAB9FABEEEB3 /* Assets.xcassets */; };
+		55343549D604ED985AE202A5 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5B0ECF78E3216076884543 /* IntegrationTests.swift */; };
+		5B238793CCF5DEE62D86AB8B /* TransferBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A0B2F96154F5CDAE4C0C1BC /* TransferBatch.swift */; };
+		7004D0BD31F5C1FE2DC5FE58 /* BatchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962A2CE00A97569E62778A23 /* BatchViewModel.swift */; };
+		77A9EE146B8A0C6F29A7FF95 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E353C6583ED5D0214449B5F /* ContentView.swift */; };
+		8F652D5FBB4C5417F9DB29F9 /* LocalFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */; };
+		90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */; };
+		99253CA7F9975B02D4CBE294 /* RemoteTreeOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */; };
+		9F67759FEDDE9E38342F61C0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9CF53D771437D387653283A /* Theme.swift */; };
+		BA95DB816126F203480F9DB4 /* LocalNetworkProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */; };
+		D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 874284410F9BC5A417B6ECB5 /* TransferRecord.swift */; };
+		DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DD0E53F849BC678DF5C709 /* TransferStore.swift */; };
+		DFB607D82DECBF40A7697ADE /* RemoteFileActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0BC158438F7D2E5371A2015 /* RemoteFileActions.swift */; };
+		E180FFC141EC001E33599670 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AE39907B1EE6527B53E11F /* Pairing.swift */; };
+		F04B2FF3B15C386E9795BF70 /* BatchPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C94B66F2AEB8E4B6BE81EF1 /* BatchPorts.swift */; };
+		F34818ED92DAD310FBBBC13D /* LocateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7599A2FD13411F4C6FBBFE00 /* LocateView.swift */; };
+		FD111441B9C7BD0247E18978 /* HardwareTransferUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 342DBECC6CC31E2D5EC0A742 /* HardwareTransferUITests.swift */; };
+		FDBAA42E2EBAEE8DE2213F94 /* BatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB04DF20B7816BAE4A97323B /* BatchView.swift */; };
+		FE1C663508994A9A3742381B /* BatchRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986ECD00ED61D09AD80BC496 /* BatchRepository.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		53DE686E0ED786CB91D8CF72 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A23E9046545F65D9E1AF0DAD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 165AF32045545FAE55CA4343;
+			remoteInfo = VitaDrop;
+		};
+		6FF19C67830907C8AEF47FD7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A23E9046545F65D9E1AF0DAD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 165AF32045545FAE55CA4343;
+			remoteInfo = VitaDrop;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTreeOperation.swift; sourceTree = "<group>"; };
+		133D19C85862187CF019E4EF /* VitaDropTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VitaDropTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		233A17D4F9CB2F74323A19A3 /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
+		25AE39907B1EE6527B53E11F /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		3246CD18E22F8CA3EE314BA5 /* TransferError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferError.swift; sourceTree = "<group>"; };
+		342DBECC6CC31E2D5EC0A742 /* HardwareTransferUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareTransferUITests.swift; sourceTree = "<group>"; };
+		3741ADAD128D166B2406CB11 /* DeviceKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeychain.swift; sourceTree = "<group>"; };
+		4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalFileImporter.swift; sourceTree = "<group>"; };
+		48DD0E53F849BC678DF5C709 /* TransferStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferStore.swift; sourceTree = "<group>"; };
+		4A0B2F96154F5CDAE4C0C1BC /* TransferBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferBatch.swift; sourceTree = "<group>"; };
+		4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDirectory.swift; sourceTree = "<group>"; };
+		52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DestinationPicker.swift; sourceTree = "<group>"; };
+		540D239BA35A48A01BBAB888 /* VitaDropUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VitaDropUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkProbe.swift; sourceTree = "<group>"; };
+		7599A2FD13411F4C6FBBFE00 /* LocateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocateView.swift; sourceTree = "<group>"; };
+		7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaDropApp.swift; sourceTree = "<group>"; };
+		7C94B66F2AEB8E4B6BE81EF1 /* BatchPorts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchPorts.swift; sourceTree = "<group>"; };
+		81977DFEE876EAB9FABEEEB3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		874284410F9BC5A417B6ECB5 /* TransferRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferRecord.swift; sourceTree = "<group>"; };
+		8B5B0ECF78E3216076884543 /* IntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntegrationTests.swift; sourceTree = "<group>"; };
+		8E353C6583ED5D0214449B5F /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		962A2CE00A97569E62778A23 /* BatchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchViewModel.swift; sourceTree = "<group>"; };
+		986ECD00ED61D09AD80BC496 /* BatchRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchRepository.swift; sourceTree = "<group>"; };
+		A9CF53D771437D387653283A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		AB04DF20B7816BAE4A97323B /* BatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchView.swift; sourceTree = "<group>"; };
+		AC24293E098A52D77483DCDE /* TransferClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferClient.swift; sourceTree = "<group>"; };
+		BF70796B9D127C4B68C565DA /* VitaDrop.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VitaDrop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DDF5330BC9E789D8B7A42D60 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		E0BC158438F7D2E5371A2015 /* RemoteFileActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteFileActions.swift; sourceTree = "<group>"; };
+		F42E8434790FE56828DFEB18 /* BatchImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchImporter.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		363636097381713306F23B1A /* Ports */ = {
+			isa = PBXGroup;
+			children = (
+				7C94B66F2AEB8E4B6BE81EF1 /* BatchPorts.swift */,
+			);
+			path = Ports;
+			sourceTree = "<group>";
+		};
+		3F06F9190F400E961CEEB17E /* Application */ = {
+			isa = PBXGroup;
+			children = (
+				F42E8434790FE56828DFEB18 /* BatchImporter.swift */,
+				962A2CE00A97569E62778A23 /* BatchViewModel.swift */,
+				05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */,
+				363636097381713306F23B1A /* Ports */,
+			);
+			path = Application;
+			sourceTree = "<group>";
+		};
+		6E326F47B6F5D912EC43CFC6 /* VitaDrop */ = {
+			isa = PBXGroup;
+			children = (
+				81977DFEE876EAB9FABEEEB3 /* Assets.xcassets */,
+				DDF5330BC9E789D8B7A42D60 /* Info.plist */,
+				3F06F9190F400E961CEEB17E /* Application */,
+				CCF0352437695DF8DCB47A12 /* Composition */,
+				712FD97DD9898CB16AED16C2 /* Domain */,
+				FE21C0DF797CB78916575479 /* Infrastructure */,
+				E299853E88C3D076B94255C8 /* Presentation */,
+			);
+			path = VitaDrop;
+			sourceTree = "<group>";
+		};
+		712FD97DD9898CB16AED16C2 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				25AE39907B1EE6527B53E11F /* Pairing.swift */,
+				4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */,
+				4A0B2F96154F5CDAE4C0C1BC /* TransferBatch.swift */,
+				3246CD18E22F8CA3EE314BA5 /* TransferError.swift */,
+				874284410F9BC5A417B6ECB5 /* TransferRecord.swift */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		7AD39DB8E7A2E69073EDDC52 = {
+			isa = PBXGroup;
+			children = (
+				6E326F47B6F5D912EC43CFC6 /* VitaDrop */,
+				8EB0D2CD0348A48BA7814BA1 /* VitaDropTests */,
+				D7586861AEAB313CBF4EC164 /* VitaDropUITests */,
+				F5F5AE2F98E49ACF8C1382A8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8EB0D2CD0348A48BA7814BA1 /* VitaDropTests */ = {
+			isa = PBXGroup;
+			children = (
+				8B5B0ECF78E3216076884543 /* IntegrationTests.swift */,
+			);
+			path = VitaDropTests;
+			sourceTree = "<group>";
+		};
+		CCF0352437695DF8DCB47A12 /* Composition */ = {
+			isa = PBXGroup;
+			children = (
+				7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */,
+			);
+			path = Composition;
+			sourceTree = "<group>";
+		};
+		D7586861AEAB313CBF4EC164 /* VitaDropUITests */ = {
+			isa = PBXGroup;
+			children = (
+				342DBECC6CC31E2D5EC0A742 /* HardwareTransferUITests.swift */,
+			);
+			path = VitaDropUITests;
+			sourceTree = "<group>";
+		};
+		DA39B42788E0E9FCA832A66C /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				A9CF53D771437D387653283A /* Theme.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		E299853E88C3D076B94255C8 /* Presentation */ = {
+			isa = PBXGroup;
+			children = (
+				AB04DF20B7816BAE4A97323B /* BatchView.swift */,
+				8E353C6583ED5D0214449B5F /* ContentView.swift */,
+				52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */,
+				7599A2FD13411F4C6FBBFE00 /* LocateView.swift */,
+				233A17D4F9CB2F74323A19A3 /* QRScanner.swift */,
+				E0BC158438F7D2E5371A2015 /* RemoteFileActions.swift */,
+				48DD0E53F849BC678DF5C709 /* TransferStore.swift */,
+				DA39B42788E0E9FCA832A66C /* DesignSystem */,
+			);
+			path = Presentation;
+			sourceTree = "<group>";
+		};
+		F5F5AE2F98E49ACF8C1382A8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BF70796B9D127C4B68C565DA /* VitaDrop.app */,
+				133D19C85862187CF019E4EF /* VitaDropTests.xctest */,
+				540D239BA35A48A01BBAB888 /* VitaDropUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FE21C0DF797CB78916575479 /* Infrastructure */ = {
+			isa = PBXGroup;
+			children = (
+				986ECD00ED61D09AD80BC496 /* BatchRepository.swift */,
+				3741ADAD128D166B2406CB11 /* DeviceKeychain.swift */,
+				4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */,
+				6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */,
+				AC24293E098A52D77483DCDE /* TransferClient.swift */,
+			);
+			path = Infrastructure;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		165AF32045545FAE55CA4343 /* VitaDrop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6161EB0A580882DECA87DBC6 /* Build configuration list for PBXNativeTarget "VitaDrop" */;
+			buildPhases = (
+				0DA8288282A4614397F645A1 /* Sources */,
+				9D7C701214DB811046B9C0F9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VitaDrop;
+			packageProductDependencies = (
+			);
+			productName = VitaDrop;
+			productReference = BF70796B9D127C4B68C565DA /* VitaDrop.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6556A864AE188C91B4818546 /* VitaDropUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2290726FF247362F8C99FDA4 /* Build configuration list for PBXNativeTarget "VitaDropUITests" */;
+			buildPhases = (
+				4A07260050D4D5F7E5EB1F3E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E0B466831C13E1727938D17 /* PBXTargetDependency */,
+			);
+			name = VitaDropUITests;
+			packageProductDependencies = (
+			);
+			productName = VitaDropUITests;
+			productReference = 540D239BA35A48A01BBAB888 /* VitaDropUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		BA8F19A438F3A30BDF6311CB /* VitaDropTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7CEFD0DFB98866E147F82C42 /* Build configuration list for PBXNativeTarget "VitaDropTests" */;
+			buildPhases = (
+				F6869CB3EB090B0A396AB2C0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E65520BAF0C8B81D19F7A19F /* PBXTargetDependency */,
+			);
+			name = VitaDropTests;
+			packageProductDependencies = (
+			);
+			productName = VitaDropTests;
+			productReference = 133D19C85862187CF019E4EF /* VitaDropTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A23E9046545F65D9E1AF0DAD /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					165AF32045545FAE55CA4343 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					6556A864AE188C91B4818546 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 165AF32045545FAE55CA4343;
+					};
+					BA8F19A438F3A30BDF6311CB = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = F2333E118543797707364786 /* Build configuration list for PBXProject "VitaDrop" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 7AD39DB8E7A2E69073EDDC52;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F5F5AE2F98E49ACF8C1382A8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				165AF32045545FAE55CA4343 /* VitaDrop */,
+				BA8F19A438F3A30BDF6311CB /* VitaDropTests */,
+				6556A864AE188C91B4818546 /* VitaDropUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9D7C701214DB811046B9C0F9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				51F8DF524EDBB59E08D251B9 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0DA8288282A4614397F645A1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				41FFA7251202CEDEEA3D9F74 /* BatchImporter.swift in Sources */,
+				F04B2FF3B15C386E9795BF70 /* BatchPorts.swift in Sources */,
+				FE1C663508994A9A3742381B /* BatchRepository.swift in Sources */,
+				FDBAA42E2EBAEE8DE2213F94 /* BatchView.swift in Sources */,
+				7004D0BD31F5C1FE2DC5FE58 /* BatchViewModel.swift in Sources */,
+				77A9EE146B8A0C6F29A7FF95 /* ContentView.swift in Sources */,
+				380EF79C5F7BEF9D94D42CFB /* DestinationPicker.swift in Sources */,
+				3231E0168FF441F2B70D5DA5 /* DeviceKeychain.swift in Sources */,
+				8F652D5FBB4C5417F9DB29F9 /* LocalFileImporter.swift in Sources */,
+				BA95DB816126F203480F9DB4 /* LocalNetworkProbe.swift in Sources */,
+				F34818ED92DAD310FBBBC13D /* LocateView.swift in Sources */,
+				E180FFC141EC001E33599670 /* Pairing.swift in Sources */,
+				49EB76B8D4B2EA0ECAB5FB65 /* QRScanner.swift in Sources */,
+				16E26DDBC960BC30054D5BA4 /* RemoteDirectory.swift in Sources */,
+				DFB607D82DECBF40A7697ADE /* RemoteFileActions.swift in Sources */,
+				99253CA7F9975B02D4CBE294 /* RemoteTreeOperation.swift in Sources */,
+				9F67759FEDDE9E38342F61C0 /* Theme.swift in Sources */,
+				5B238793CCF5DEE62D86AB8B /* TransferBatch.swift in Sources */,
+				3E51D8FBF7051AC4878C6973 /* TransferClient.swift in Sources */,
+				0E9C7E9757076F777381D4C0 /* TransferError.swift in Sources */,
+				D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */,
+				DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */,
+				90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4A07260050D4D5F7E5EB1F3E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD111441B9C7BD0247E18978 /* HardwareTransferUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F6869CB3EB090B0A396AB2C0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				55343549D604ED985AE202A5 /* IntegrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7E0B466831C13E1727938D17 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 165AF32045545FAE55CA4343 /* VitaDrop */;
+			targetProxy = 53DE686E0ED786CB91D8CF72 /* PBXContainerItemProxy */;
+		};
+		E65520BAF0C8B81D19F7A19F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 165AF32045545FAE55CA4343 /* VitaDrop */;
+			targetProxy = 6FF19C67830907C8AEF47FD7 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		503D71297EEBD52B6136BE55 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 111;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.11;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		62136D5C3C3289083408F2C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 111;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.11;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6808314BE28B177336B1507A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VitaDrop.app/VitaDrop";
+			};
+			name = Debug;
+		};
+		7A983C80CEB2397C13E19631 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VitaDrop;
+			};
+			name = Debug;
+		};
+		83FE15835D3328A4A0076147 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VitaDrop;
+			};
+			name = Release;
+		};
+		BF5E80371D8DB42363A8B583 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VitaDrop.app/VitaDrop";
+			};
+			name = Release;
+		};
+		C430F9414008B1963ECDE50B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = VitaDrop/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = VitaDrop;
+				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR de pareamento exibido pelo seu PS Vita.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		D5A278C3A98CE5D15B9EEA8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = VitaDrop/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = VitaDrop;
+				INFOPLIST_KEY_NSCameraUsageDescription = "A câmera lê o QR de pareamento exibido pelo seu PS Vita.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.vitadrop.prototype;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2290726FF247362F8C99FDA4 /* Build configuration list for PBXNativeTarget "VitaDropUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7A983C80CEB2397C13E19631 /* Debug */,
+				83FE15835D3328A4A0076147 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		6161EB0A580882DECA87DBC6 /* Build configuration list for PBXNativeTarget "VitaDrop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D5A278C3A98CE5D15B9EEA8C /* Debug */,
+				C430F9414008B1963ECDE50B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7CEFD0DFB98866E147F82C42 /* Build configuration list for PBXNativeTarget "VitaDropTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6808314BE28B177336B1507A /* Debug */,
+				BF5E80371D8DB42363A8B583 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F2333E118543797707364786 /* Build configuration list for PBXProject "VitaDrop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				503D71297EEBD52B6136BE55 /* Debug */,
+				62136D5C3C3289083408F2C9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A23E9046545F65D9E1AF0DAD /* Project object */;
+}

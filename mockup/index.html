@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VitaDrop — Protótipo interativo</title>
+<link rel="stylesheet" href="style.css">
+<header>
+ <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 8H10L20 25L30 8H39L23 35Q20 39 17 35Z"/><path d="M14 5H26L20 16Z"/></svg>VitaDrop</div>
+ <nav aria-label="Visualização" id="views"></nav>
+ <div class="tools"><button id="theme" aria-label="Alternar fundo"></button><button id="guide" aria-label="Guia do protótipo"><span>Guia</span></button></div>
+</header>
+<main>
+<div id="stage">
+ <section class="phone" aria-label="iPhone 15 Pro Max">
+  <div class="display"><div class="status">9:41<div class="island"></div><div class="signals"></div></div><div id="ios"></div><div class="home"></div></div>
+ </section>
+ <section class="vita" aria-label="PS Vita Slim">
+  <div class="shell"></div>
+  <strong class="sony">SONY</strong><b class="psvita">PS VITA</b>
+  <div class="camera"></div><div class="dpad"></div>
+  <div class="stick left"></div><div class="stick right"></div>
+  <div class="speaker left"></div><div class="speaker right"></div>
+  <div class="keys"></div><div class="ps">PS</div>
+  <small class="select">SELECT</small><small class="start">START</small>
+  <div class="display" id="console"></div>
+ </section>
+</div>
+<div id="mobileActions"></div>
+</main>
+<footer><div class="dock">
+ <button id="play"></button><i></i><nav id="steps" aria-label="Etapas da demonstração"></nav><i></i><button id="reset" aria-label="Reiniciar demonstração"></button>
+</div></footer>
+<dialog><button class="close" aria-label="Fechar"></button><article></article></dialog>
+<div role="status" class="sr"></div>
+<script src="icons.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</html>

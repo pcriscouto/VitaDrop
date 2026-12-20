@@ -1,0 +1,10 @@
+.deps/
+build/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+ios/VitaDrop.xcodeproj/xcuserdata/
+# Notas internas de desenvolvimento (não publicadas)
+concepts_brief.md
+design_draft.md
+VitaDrop no iPhone e no PS Vita.md

@@ -1,0 +1,2354 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VitaDrop — Protótipo interativo</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #f6f8ff;
+  --muted: #a0a7b5;
+  --back: #080a0e;
+  --panel: #14171ded;
+  --line: #ffffff15;
+  --active: #2a2e37;
+  --aqua: #4deedc;
+  --selected: #173434;
+  --seltext: #6bf7e5;
+}
+:root.light {
+  --ink: #151b28;
+  --muted: #4c5566;
+  --back: #e6eaee;
+  --panel: #ffffffda;
+  --line: #0e18221c;
+  --active: #dde4ed;
+  --selected: #cff4ee;
+  --seltext: #045852;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    500 14px -apple-system,
+    BlinkMacSystemFont,
+    Inter,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  min-height: 100svh;
+  background: var(--back);
+  display: grid;
+  grid-template-rows: 88px 1fr 110px;
+}
+body:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, #1b9db216, transparent 66%),
+    radial-gradient(#879bb71c 0.8px, transparent 1px) center/22px 22px;
+  mask-image: linear-gradient(transparent, #000 22%, #000 80%, transparent);
+}
+header,
+footer,
+nav,
+.tools,
+button,
+.brand,
+.dock,
+.row,
+.signals,
+.status,
+.vbar,
+.vfoot,
+.tabs,
+.vbuttons {
+  display: flex;
+  align-items: center;
+}
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  justify-content: center;
+  cursor: pointer;
+  gap: 8px;
+  transition:
+    background 0.18s,
+    filter 0.18s,
+    transform 0.18s;
+}
+button:hover {
+  filter: brightness(1.2);
+  background: #8998aa18;
+}
+button:active {
+  transform: scale(0.96);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #099aff;
+  outline-offset: 2px;
+}
+svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+header {
+  position: relative;
+  justify-content: space-between;
+  padding: 0 4%;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-size: 24px;
+  font-weight: 730;
+  letter-spacing: -1px;
+  gap: 9px;
+}
+.brand svg {
+  width: 35px;
+  height: 35px;
+  fill: var(--aqua);
+  stroke: none;
+}
+.light header .brand svg {
+  fill: #038b87;
+}
+#views,
+.dock {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 100px;
+  padding: 5px;
+  gap: 2px;
+}
+#views {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+header button,
+footer button {
+  color: var(--muted);
+  border-radius: 100px;
+  height: 38px;
+  padding: 0 17px;
+  white-space: nowrap;
+  font-weight: 550;
+}
+#views [aria-pressed="true"] {
+  background: var(--active);
+  color: var(--ink);
+  box-shadow:
+    0 2px 5px #0002,
+    inset 0 1px #ffffff09;
+}
+.tools button {
+  height: 42px;
+  padding: 0 12px;
+  color: var(--ink);
+}
+.tools {
+  gap: 6px;
+}
+#theme {
+  width: 42px;
+}
+#guide {
+  border: 1px solid var(--line);
+  padding: 0 15px;
+}
+main {
+  position: relative;
+  min-height: 420px;
+}
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 76px;
+  width: max-content;
+  transform: translate(-50%, -50%) scale(var(--scale, 0.7));
+  color: white;
+  --faint: #acb6c7;
+  --bg: #080e1a;
+}
+footer {
+  justify-content: center;
+  position: relative;
+  padding-bottom: 18px;
+}
+.dock {
+  padding: 9px 13px;
+  box-shadow: 0 8px 26px #0002;
+  gap: 12px;
+}
+.dock i {
+  height: 22px;
+  width: 1px;
+  background: var(--line);
+}
+#steps {
+  gap: 4px;
+}
+#steps button {
+  height: 42px;
+}
+#steps [aria-pressed="true"] {
+  color: var(--seltext);
+  background: var(--selected);
+}
+#play,
+#reset {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+#play {
+  background: var(--aqua);
+  color: #062527;
+}
+#play svg,
+.solid svg {
+  fill: currentColor;
+}
+#play svg {
+  width: 17px;
+}
+.phone,
+.vita {
+  position: relative;
+  flex: none;
+  filter: drop-shadow(0 34px 27px #0008) drop-shadow(0 9px 6px #0006);
+}
+.phone {
+  width: 354px;
+  height: 732px;
+  padding: 13px;
+  border-radius: 58px;
+  background: linear-gradient(
+    120deg,
+    #555962,
+    #101116 10%,
+    #777b80 17%,
+    #151618 36%,
+    #222328 83%,
+    #999 92%,
+    #111
+  );
+  box-shadow:
+    inset 0 0 0 1px #92959a,
+    inset 0 0 0 3px #292c30,
+    inset 0 0 0 5px #64676b,
+    inset 0 0 0 12px #020305;
+}
+.phone:before,
+.phone:after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 210px;
+  width: 3px;
+  height: 56px;
+  border-radius: 4px;
+  background: linear-gradient(#777, #222 10%, #47494d 90%, #999);
+  box-shadow: 0 74px #46484d;
+}
+.phone:after {
+  left: 100%;
+  height: 89px;
+  top: 222px;
+  box-shadow: none;
+}
+.display {
+  overflow: hidden;
+  position: relative;
+  background: var(--bg);
+  isolation: isolate;
+}
+.phone .display {
+  height: 100%;
+  border-radius: 46px;
+}
+.status {
+  height: 46px;
+  justify-content: space-between;
+  padding: 0 26px 0 33px;
+  font-size: 15px;
+  font-weight: 650;
+  position: relative;
+  z-index: 2;
+}
+.island {
+  position: absolute;
+  width: 104px;
+  height: 30px;
+  border-radius: 30px;
+  background: black;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.island:after,
+.camera {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 62% 36%,
+    #434369,
+    #11162a 20%,
+    #06060b 38%,
+    black 60%,
+    #28282c
+  );
+  box-shadow: 0 0 2px black;
+}
+.signals {
+  gap: 5px;
+}
+.signals svg {
+  width: 16px;
+  stroke-width: 3;
+}
+.bars {
+  width: 3px;
+  height: 5px;
+  background: white;
+  box-shadow:
+    4px -2px white,
+    4px 0 white,
+    8px -4px white,
+    8px 0 white,
+    12px -7px white,
+    12px -3px white,
+    12px 0 white;
+  margin: 6px 12px 0 0;
+}
+.battery {
+  width: 22px;
+  height: 11px;
+  border: 1px solid #fffa;
+  box-shadow: inset 0 0 0 1px #111827;
+  border-radius: 3px;
+  background: white;
+  position: relative;
+}
+.battery:after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 2px;
+  width: 2px;
+  height: 5px;
+  background: #fffa;
+}
+.home {
+  position: absolute;
+  bottom: 8px;
+  left: 108px;
+  width: 112px;
+  height: 4px;
+  background: white;
+  border-radius: 10px;
+}
+.vita {
+  width: 966px;
+  height: 460px;
+}
+.shell,
+.shell:before,
+.shell:after {
+  position: absolute;
+  inset: 0;
+  border-radius: 148px / 169px;
+  content: "";
+}
+.shell {
+  background: linear-gradient(
+    180deg,
+    #73767d,
+    #242529 2%,
+    #101114 12%,
+    #404146 48%,
+    #18191c 98%,
+    #515358
+  );
+  box-shadow:
+    0 2px 0 #111,
+    inset 0 0 2px 1px #a1a2a5;
+}
+.shell:before {
+  inset: 6px;
+  background: linear-gradient(
+    115deg,
+    #323339,
+    #131417 21%,
+    #060709 33%,
+    #090a0c 70%,
+    #202124 94%,
+    #101114
+  );
+  box-shadow:
+    inset 0 0 0 2px #070809,
+    inset 0 4px 6px #ffffff15,
+    0 2px 4px black;
+}
+.shell:after {
+  inset: 10px 126px;
+  border-radius: 75px;
+  background: linear-gradient(
+    140deg,
+    #242529,
+    #07080a 25%,
+    #060709 85%,
+    #17181b
+  );
+  box-shadow: 0 1px 3px #000;
+}
+#console {
+  position: absolute;
+  left: 177px;
+  top: 56px;
+  width: 612px;
+  height: 347px;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 3px #010205,
+    0 0 0 4px #15171b;
+}
+.sony,
+.psvita,
+.ps,
+.vita small {
+  position: absolute;
+  color: #bcbec3;
+  text-shadow: 0 2px 2px black;
+}
+.sony {
+  left: 124px;
+  top: 23px;
+  font:
+    bold 22px Georgia,
+    serif;
+  letter-spacing: 1px;
+  transform: scaleX(1.2);
+}
+.psvita {
+  top: 415px;
+  width: 100%;
+  text-align: center;
+  font: italic 25px Arial;
+  letter-spacing: 2px;
+  transform: scaleX(1.22);
+  color: #989ba1;
+}
+.camera {
+  top: 59px;
+  right: 146px;
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 0 0 3px #090a0c;
+}
+.stick,
+.dpad,
+.keys,
+.ps {
+  position: absolute;
+  border-radius: 50%;
+  width: 88px;
+  height: 88px;
+  top: 248px;
+  background: radial-gradient(
+    circle at 40% 25%,
+    #303135,
+    #161719 55%,
+    #070809 59%,
+    #292a2d 62%,
+    #08090b 68%
+  );
+  box-shadow:
+    0 5px 7px #000d,
+    inset 0 2px 4px #000,
+    0 1px 2px #ffffff55;
+}
+.stick:after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 2px 3px #ffffff38,
+    0 3px 4px black;
+  background:
+    repeating-radial-gradient(#ffffff06 0 1px, #0001 1px 2px),
+    linear-gradient(#38393c, #18191c);
+}
+.left {
+  left: 62px;
+}
+.right {
+  right: 62px;
+}
+.speaker {
+  position: absolute;
+  top: 272px;
+  width: 29px;
+  height: 40px;
+  background: radial-gradient(black 2.5px, #434449 3px, transparent 4px) 0
+    0/10px 10px;
+}
+.speaker.left {
+  left: 22px;
+}
+.speaker.right {
+  right: 22px;
+}
+.dpad,
+.keys {
+  width: 128px;
+  height: 128px;
+  top: 94px;
+  left: 31px;
+  background: #101114;
+}
+.dpad div,
+.keys button,
+.vita small:after,
+.ps {
+  background: linear-gradient(155deg, #414247, #191a1d 44%, #09090b);
+  box-shadow:
+    inset 0 2px 2px #ffffff42,
+    0 0 0 2px black,
+    0 4px 5px #000;
+}
+.dpad div,
+.keys button {
+  position: absolute;
+  transform: rotate(var(--angle)) translateY(-42px);
+  left: 43px;
+  top: 43px;
+  height: 42px;
+  width: 42px;
+  border-radius: 50%;
+  font: 27px Arial;
+  color: #e6e7e8;
+}
+.dpad div {
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+  border-radius: 8px;
+  transform: rotate(var(--angle)) translateY(-27px);
+  text-align: center;
+  padding-top: 5px;
+  color: #08090b;
+  font-size: 18px;
+}
+.keys {
+  left: auto;
+  right: 31px;
+  background: none;
+  box-shadow: none;
+}
+.keys button span {
+  transform: rotate(calc(-1 * var(--angle)));
+}
+.keys button:enabled:hover {
+  box-shadow: 0 0 10px var(--aqua);
+}
+button:disabled {
+  cursor: default;
+}
+.ps {
+  top: 353px;
+  left: 83px;
+  width: 45px;
+  height: 45px;
+  text-align: center;
+  font: italic bold 18px/45px Arial;
+}
+.vita small {
+  top: 390px;
+  right: 131px;
+  font: 10px Arial;
+}
+.vita small.start {
+  right: 76px;
+}
+.vita small:after {
+  content: "";
+  position: absolute;
+  top: -33px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  left: 50%;
+  margin-left: -13px;
+}
+#ios:before,
+#console:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(#050b1c99, transparent 45%, transparent 65%, var(--bg) 99%),
+    var(--scene) 76% center/cover;
+  image-rendering: pixelated;
+  height: 342px;
+}
+#console:before {
+  height: 100%;
+  background:
+    linear-gradient(
+      90deg,
+      #080e1afc 0%,
+      #080e1aef 26%,
+      #080e1a88 53%,
+      transparent 75%
+    ),
+    linear-gradient(#07112485, transparent 26%, transparent 57%, #080e1afa 95%),
+    var(--scene) center/cover;
+}
+.row,
+.vbar,
+.vfoot {
+  justify-content: space-between;
+}
+.top {
+  padding: 1px 18px 0 23px;
+}
+.display .brand {
+  font-size: 21px;
+  gap: 6px;
+  letter-spacing: -0.85px;
+}
+.display .brand svg {
+  width: 27px;
+  height: 27px;
+}
+.gear {
+  background: #040c2559;
+  border: 1px solid #ffffff32;
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+}
+.gear:hover {
+  background: #0c2046;
+}
+.info {
+  position: absolute;
+  left: 23px;
+  right: 23px;
+  top: 301px;
+  text-align: center;
+}
+.chip {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 560;
+  color: #efffff;
+  border: 1px solid #ffffff23;
+  background: #0c1b2ce6;
+  border-radius: 30px;
+  padding: 8px 13px;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  background: var(--aqua);
+  border-radius: 50%;
+  box-shadow: 0 0 9px #40fbdc77;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+.info h1 {
+  font-size: 26px;
+  letter-spacing: -1px;
+  margin: 17px 0 6px;
+}
+p,
+.meta,
+.vfoot {
+  color: var(--faint);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.progress {
+  margin: 24px 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.track {
+  margin: 11px 0;
+  height: 7px;
+  overflow: hidden;
+  background: #ffffff21;
+  border-radius: 10px;
+}
+.track div {
+  height: 100%;
+  background: linear-gradient(90deg, #18bcca, #59fae1);
+  border-radius: 10px;
+}
+.percent,
+.accent {
+  color: var(--aqua);
+}
+.meta {
+  font-size: 13px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.action {
+  background: #ffffff0d;
+  border: 1px solid #ffffff22;
+  border-radius: 30px;
+  font-size: 16px;
+  font-weight: 600;
+  width: 100%;
+  height: 47px;
+}
+.action svg {
+  width: 16px;
+  height: 16px;
+}
+.primary,
+.primary:hover {
+  color: #051a21;
+  background: var(--aqua);
+  border: none;
+}
+.info > p + .action {
+  margin-top: 22px;
+}
+.tabs {
+  position: absolute;
+  bottom: 25px;
+  left: 19px;
+  right: 19px;
+  height: 59px;
+  padding: 4px;
+  border-radius: 99px;
+  border: 1px solid #ffffff1c;
+  background: linear-gradient(130deg, #202836, #101724);
+}
+.tabs button {
+  width: 50%;
+  height: 100%;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--faint);
+}
+.tabs .current {
+  background: #34434f;
+  color: var(--aqua);
+}
+.vbar,
+.vfoot {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+}
+.vbar {
+  top: 20px;
+}
+.vbar .brand {
+  font-size: 19px;
+}
+.vbar .brand svg {
+  width: 24px;
+  height: 24px;
+}
+.vbar .signals {
+  font-size: 13px;
+  gap: 10px;
+}
+.vbody {
+  position: absolute;
+  top: 85px;
+  left: 28px;
+  width: 333px;
+}
+.vbody h2 {
+  font-size: 32px;
+  letter-spacing: -1px;
+  margin-bottom: 8px;
+}
+.vbody p {
+  font-size: 16px;
+  color: #d3ddeb;
+}
+.vbody .progress {
+  margin: 20px 0 0;
+  width: 318px;
+}
+.vbody .percent {
+  font-size: 37px;
+  letter-spacing: -1px;
+}
+.vbody .progress > .row:first-child {
+  align-items: baseline;
+}
+.vbody .track {
+  margin: 8px 0 10px;
+}
+.vbody .meta {
+  font-size: 14px;
+  color: #c7d3e3;
+}
+.vfoot {
+  bottom: 12px;
+  font-size: 13px;
+  gap: 12px;
+}
+.vfoot span,
+.vfoot button,
+.vbuttons button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.vfoot button,
+.vbuttons button {
+  padding: 6px 0;
+  color: white;
+}
+.vfoot b,
+.vbuttons b {
+  font: 18px/20px Arial;
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  text-align: center;
+}
+.vbuttons {
+  gap: 24px;
+  margin-top: 13px;
+  font-size: 16px;
+}
+.vbuttons button:first-child {
+  color: var(--aqua);
+}
+.vbuttons button:first-child b {
+  border-color: currentColor;
+}
+.qr {
+  position: absolute;
+  width: 181px;
+  right: 37px;
+  top: 80px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.qr svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  stroke: none;
+}
+#console:has(.qr):before {
+  opacity: 0.35;
+}
+dialog {
+  background: #101927;
+  color: white;
+  --faint: #bfccdb;
+  max-width: min(430px, 92vw);
+  width: 100%;
+  border: 1px solid #ffffff20;
+  border-radius: 24px;
+  padding: 30px;
+  box-shadow: 0 18px 60px #0008;
+}
+dialog::backdrop {
+  background: #020511b8;
+  backdrop-filter: blur(7px);
+}
+dialog h2 {
+  font-size: 23px;
+  margin: 4px 30px 20px 0;
+}
+dialog p {
+  margin: 15px 0;
+}
+dialog a {
+  color: var(--aqua);
+}
+.close {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffffff10;
+}
+.item {
+  padding: 16px 0;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  gap: 14px;
+  border-top: 1px solid #ffffff21;
+}
+.item svg {
+  color: var(--aqua);
+}
+.item span {
+  flex: 1;
+}
+.item small {
+  display: block;
+  margin-top: 5px;
+  color: var(--faint);
+  font-size: 13px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 850px) {
+  body {
+    grid-template-rows: 116px 1fr 90px;
+  }
+  header {
+    align-items: flex-start;
+    padding-top: 13px;
+    border: none;
+  }
+  .brand {
+    font-size: 21px;
+    height: 40px;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  #views {
+    bottom: 3px;
+  }
+  #views button {
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  .tools {
+    gap: 0;
+  }
+  #guide span {
+    display: none;
+  }
+  #guide {
+    padding: 0;
+    width: 42px;
+    border: 0;
+  }
+  .dock {
+    gap: 4px;
+    padding: 6px;
+  }
+  #steps {
+    gap: 0;
+  }
+  #steps button {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .dock i {
+    display: none;
+  }
+  #stage.both {
+    flex-direction: column;
+    gap: 28px;
+  }
+  #stage.both .phone {
+    zoom: 1.45;
+  }
+  main:has(.both) {
+    min-height: clamp(510px, 153vw, 1000px);
+  }
+}
+@media (max-width: 590px) {
+  #steps button {
+    font-size: 11px;
+    flex-direction: column;
+    gap: 3px;
+    line-height: 1;
+    padding: 0 5px;
+  }
+  #steps button:before {
+    content: attr(data-number);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  #steps button[aria-pressed="true"] {
+    border-radius: 12px;
+  }
+  .dock {
+    width: 98%;
+    justify-content: space-between;
+  }
+  #play,
+  #reset {
+    width: 34px;
+    height: 34px;
+    flex: none;
+  }
+  #steps {
+    flex: 1;
+    justify-content: space-around;
+  }
+}
+@media (max-width: 385px) {
+  #steps button {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+  .dock {
+    gap: 0;
+    padding: 4px;
+  }
+  #views button {
+    padding: 0 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .chip,
+  .gear,
+  .tabs,
+  .dock,
+  #views {
+    background: var(--bg, #151b28);
+  }
+}
+.cancel {
+  margin: 4px auto;
+  padding: 10px;
+  color: var(--faint);
+  border-radius: 16px;
+}
+.info:has(.cancel) {
+  top: 287px;
+}
+.info:has(.cancel) h1 {
+  margin-top: 10px;
+}
+.info:has(.cancel) .action {
+  margin-top: 12px;
+}
+.info:not(:has(.chip)) {
+  top: 325px;
+}
+.vita[hidden],
+.phone[hidden] {
+  display: none;
+}
+.psvita {
+  width: 50%;
+  left: 25%;
+}
+.qr svg {
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+.info .progress {
+  margin: 30px 0;
+}
+.info .track {
+  margin: 14px 0;
+}
+main {
+  overflow: clip;
+}
+#mobileActions {
+  display: none;
+}
+@media (min-width: 851px) and (max-height: 800px) {
+  body {
+    grid-template-rows: 72px 1fr 86px;
+  }
+  footer {
+    padding-bottom: 8px;
+  }
+  .dock {
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 590px) {
+  .dock {
+    width: calc(100% - 12px);
+    padding: 5px;
+    gap: 0;
+  }
+  #steps button {
+    padding: 0 2px;
+  }
+  #stage.vitaOnly .vita {
+    width: 636px;
+    height: 371px;
+    background: #0e0f11;
+    border-radius: 19px;
+    box-shadow: inset 0 0 0 2px #52565d;
+  }
+  #stage.vitaOnly .vita > :not(#console) {
+    display: none;
+  }
+  #stage.vitaOnly #console {
+    inset: 12px;
+  }
+  #stage.vitaOnly .vbody h2 {
+    font-size: 36px;
+  }
+  #stage.vitaOnly .vbody p,
+  #stage.vitaOnly .meta {
+    font-size: 19px;
+  }
+  #stage.vitaOnly .vfoot {
+    font-size: 18px;
+  }
+  #stage.vitaOnly .vbuttons button {
+    font-size: 22px;
+  }
+  #stage.vitaOnly .vbody {
+    top: 70px;
+  }
+  #stage.vitaOnly + #mobileActions {
+    position: absolute;
+    top: calc(50% + 31vw + 21px);
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+  }
+  #mobileActions button {
+    height: 46px;
+    color: var(--ink);
+    background: var(--active);
+    padding: 0 20px;
+    border-radius: 34px;
+  }
+  #mobileActions button:first-child {
+    color: var(--seltext);
+    background: var(--selected);
+  }
+}
+@media (max-width: 355px) {
+  #steps button {
+    font-size: 9px;
+    letter-spacing: -0.25px;
+  }
+  #play,
+  #reset {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 590px) {
+  .dock {
+    padding: 5px 2px;
+  }
+  #steps button {
+    font-size: clamp(9px, 2.62vw, 12px);
+    padding: 0 3px;
+  }
+  #steps button:before {
+    font-size: 12px;
+  }
+  #mobileActions .vbuttons {
+    margin: 0;
+  }
+}
+.destination,
+.addFolder {
+  font-size: 15px;
+  color: var(--aqua);
+  font-weight: 550;
+  min-height: 44px;
+  margin: auto;
+  max-width: 100%;
+}
+.destination span,
+.destination {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.destination svg {
+  width: 17px;
+}
+.vbody .destination {
+  margin: 3px 0;
+  padding: 0;
+}
+.vbody:has(.destination) {
+  top: 72px;
+}
+.vbody .destination + .vbuttons {
+  margin-top: 3px;
+}
+.vfoot span {
+  gap: 20px;
+}
+.info:has(.destination) {
+  top: 294px;
+}
+.info:has(.destination) h1 {
+  margin-top: 12px;
+}
+.info .destination {
+  margin: 5px auto;
+}
+.folders button[aria-pressed="true"] {
+  background: #1a383f;
+  color: var(--aqua);
+  border-radius: 15px;
+  border-color: transparent;
+}
+.folders button {
+  padding: 13px;
+  gap: 10px;
+}
+.folders small,
+dialog p,
+dialog .action,
+.item span {
+  overflow-wrap: anywhere;
+}
+.folders small {
+  font-size: 12px;
+}
+.source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notice {
+  background: #312b22;
+  color: #ffdfab;
+  border-radius: 12px;
+  padding: 12px;
+}
+dialog .action:disabled {
+  opacity: 0.5;
+}
+dialog .action {
+  min-height: 47px;
+  height: auto;
+  padding: 12px;
+}
+#folderForm input {
+  border: 1px solid #6b8e9c;
+  background: #0c1421;
+  color: white;
+  border-radius: 12px;
+  width: 100%;
+  font-size: 16px;
+  padding: 13px;
+}
+#folderForm [role="alert"] {
+  color: #ffbfad;
+}
+@media (max-width: 590px) {
+  #mobileActions:has(.vbuttons) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #mobileActions:has(.vbuttons) button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  #mobileActions .vbuttons {
+    gap: 8px;
+  }
+  #stage.vitaOnly .vbody:has(.destination) {
+    top: 60px;
+    width: 405px;
+  }
+  #mobileActions button {
+    max-width: 50%;
+    overflow-wrap: anywhere;
+  }
+  #mobileActions:has(.vbuttons) button {
+    max-width: none;
+  }
+}
+</style>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 8H10L20 25L30 8H39L23 35Q20 39 17 35Z"/><path d="M14 5H26L20 16Z"/></svg>VitaDrop</div>
+ <nav aria-label="Visualização" id="views"></nav>
+ <div class="tools"><button id="theme" aria-label="Alternar fundo"></button><button id="guide" aria-label="Guia do protótipo"><span>Guia</span></button></div>
+</header>
+<main>
+<div id="stage">
+ <section class="phone" aria-label="iPhone 15 Pro Max">
+  <div class="display"><div class="status">9:41<div class="island"></div><div class="signals"></div></div><div id="ios"></div><div class="home"></div></div>
+ </section>
+ <section class="vita" aria-label="PS Vita Slim">
+  <div class="shell"></div>
+  <strong class="sony">SONY</strong><b class="psvita">PS VITA</b>
+  <div class="camera"></div><div class="dpad"></div>
+  <div class="stick left"></div><div class="stick right"></div>
+  <div class="speaker left"></div><div class="speaker right"></div>
+  <div class="keys"></div><div class="ps">PS</div>
+  <small class="select">SELECT</small><small class="start">START</small>
+  <div class="display" id="console"></div>
+ </section>
+</div>
+<div id="mobileActions"></div>
+</main>
+<footer><div class="dock">
+ <button id="play"></button><i></i><nav id="steps" aria-label="Etapas da demonstração"></nav><i></i><button id="reset" aria-label="Reiniciar demonstração"></button>
+</div></footer>
+<dialog><button class="close" aria-label="Fechar"></button><article></article></dialog>
+<div role="status" class="sr"></div>
+<script>
+const icons={"smartphone":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\" />\n  <path d=\"M12 18h.01\" />\n</svg>","gamepad-2":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\" />\n  <line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\" />\n  <line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\" />\n  <line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\" />\n  <path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5\" />\n</svg>","panels-left-right":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M9 3v18\" />\n  <path d=\"M15 3v18\" />\n</svg>","sun":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"4\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M12 20v2\" />\n  <path d=\"m4.93 4.93 1.41 1.41\" />\n  <path d=\"m17.66 17.66 1.41 1.41\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"m6.34 17.66-1.41 1.41\" />\n  <path d=\"m19.07 4.93-1.41 1.41\" />\n</svg>","moon":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />\n</svg>","circle-help":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" />\n  <path d=\"M12 17h.01\" />\n</svg>","play":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>","pause":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" />\n  <rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\" />\n</svg>","rotate-ccw":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" />\n  <path d=\"M3 3v5h5\" />\n</svg>","wifi":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M12 20h.01\" />\n  <path d=\"M2 8.82a15 15 0 0 1 20 0\" />\n  <path d=\"M5 12.859a10 10 0 0 1 14 0\" />\n  <path d=\"M8.5 16.429a5 5 0 0 1 7 0\" />\n</svg>","settings":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" />\n  <circle cx=\"12\" cy=\"12\" r=\"3\" />\n</svg>","history":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" />\n  <path d=\"M3 3v5h5\" />\n  <path d=\"M12 7v5l4 2\" />\n</svg>","send":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\" />\n  <path d=\"M20.7 3.3 9.34 14.66\" />\n</svg>","arrow-up":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m5 12 7-7 7 7\" />\n  <path d=\"M12 19V5\" />\n</svg>","arrow-down":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M12 5v14\" />\n  <path d=\"m19 12-7 7-7-7\" />\n</svg>","check":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>","x":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>","folder-open":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />\n</svg>","hard-drive":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M10 16h.01\" />\n  <path d=\"M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\" />\n  <path d=\"M21.946 12.013H2.054\" />\n  <path d=\"M6 16h.01\" />\n</svg>","shield-check":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\" />\n  <path d=\"m9 12 2 2 4-4\" />\n</svg>","qr-code":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect width=\"5\" height=\"5\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"5\" height=\"5\" x=\"16\" y=\"3\" rx=\"1\" />\n  <rect width=\"5\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />\n  <path d=\"M21 16h-3a2 2 0 0 0-2 2v3\" />\n  <path d=\"M21 21v.01\" />\n  <path d=\"M12 7v3a2 2 0 0 1-2 2H7\" />\n  <path d=\"M3 12h.01\" />\n  <path d=\"M12 3h.01\" />\n  <path d=\"M12 16v.01\" />\n  <path d=\"M16 12h1\" />\n  <path d=\"M21 12v.01\" />\n  <path d=\"M12 21v-1\" />\n</svg>","scan-line":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M3 7V5a2 2 0 0 1 2-2h2\" />\n  <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" />\n  <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" />\n  <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" />\n  <path d=\"M7 12h10\" />\n</svg>","chevron-right":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m9 18 6-6-6-6\" />\n</svg>","plus":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>","file":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" />\n  <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" />\n</svg>","archive":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\" />\n  <path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\" />\n  <path d=\"M10 12h4\" />\n</svg>","cloud-off":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057\" />\n  <path d=\"M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78\" />\n  <path d=\"m2 2 20 20\" />\n</svg>","wifi-off":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M12 20h.01\" />\n  <path d=\"M8.5 16.429a5 5 0 0 1 7 0\" />\n  <path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\" />\n  <path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\" />\n  <path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\" />\n  <path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\" />\n  <path d=\"m2 2 20 20\" />\n</svg>","expand":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m15 15 6 6\" />\n  <path d=\"m15 9 6-6\" />\n  <path d=\"M21 16v5h-5\" />\n  <path d=\"M21 8V3h-5\" />\n  <path d=\"M3 16v5h5\" />\n  <path d=\"m3 21 6-6\" />\n  <path d=\"M3 8V3h5\" />\n  <path d=\"M9 9 3 3\" />\n</svg>","minimize-2":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m14 10 7-7\" />\n  <path d=\"M20 10h-6V4\" />\n  <path d=\"m3 21 7-7\" />\n  <path d=\"M4 14h6v6\" />\n</svg>","arrow-left":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"m12 19-7-7 7-7\" />\n  <path d=\"M19 12H5\" />\n</svg>","circle-check":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"m16 9-5.5 5.5L8 12\" />\n</svg>","lock":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" />\n  <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />\n</svg>","clock":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6l4 2\" />\n</svg>","zap":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />\n</svg>","monitor-smartphone":"<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\">\n  <path d=\"M10 14v4\" />\n  <path d=\"M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7\" />\n  <path d=\"M7 18h4\" />\n  <rect x=\"15\" y=\"9\" width=\"7\" height=\"12\" rx=\"2\" />\n</svg>"}, demoQR="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 41 41\" shape-rendering=\"crispEdges\"><path fill=\"#ffffff\" d=\"M0 0h41v41H0z\"/><path stroke=\"#000000\" d=\"M4 4.5h7m2 0h1m2 0h1m5 0h3m2 0h1m2 0h7M4 5.5h1m5 0h1m2 0h1m1 0h1m3 0h1m2 0h1m1 0h2m4 0h1m5 0h1M4 6.5h1m1 0h3m1 0h1m1 0h1m5 0h3m2 0h1m1 0h2m3 0h1m1 0h3m1 0h1M4 7.5h1m1 0h3m1 0h1m1 0h1m1 0h3m5 0h1m3 0h1m1 0h1m1 0h1m1 0h3m1 0h1M4 8.5h1m1 0h3m1 0h1m1 0h1m1 0h7m3 0h1m1 0h2m2 0h1m1 0h3m1 0h1M4 9.5h1m5 0h1m1 0h1m1 0h1m3 0h1m3 0h2m1 0h2m3 0h1m5 0h1M4 10.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M12 11.5h2m2 0h1m3 0h1m2 0h4m1 0h1M4 12.5h1m1 0h5m2 0h2m2 0h1m3 0h1m1 0h1m2 0h1m1 0h1m1 0h5M6 13.5h3m2 0h1m2 0h4m2 0h6m1 0h1m1 0h2m5 0h1M5 14.5h1m4 0h3m2 0h1m1 0h5m2 0h1m3 0h2m2 0h4M4 15.5h1m6 0h5m1 0h1m1 0h1m1 0h2m2 0h2m5 0h4M4 16.5h1m2 0h4m1 0h2m1 0h1m2 0h3m3 0h1m3 0h2m1 0h3m1 0h1M8 17.5h2m2 0h2m3 0h1m1 0h1m1 0h2m4 0h1m2 0h1m2 0h1m2 0h1M4 18.5h2m2 0h1m1 0h3m2 0h1m1 0h5m2 0h1m1 0h1m6 0h3M5 19.5h2m4 0h2m5 0h2m5 0h2m1 0h1m5 0h1m1 0h1M7 20.5h1m1 0h2m2 0h1m1 0h2m1 0h2m1 0h2m3 0h3m2 0h2m2 0h1M6 21.5h3m2 0h3m6 0h1m1 0h3m2 0h1m2 0h1m2 0h2m1 0h1M4 22.5h1m3 0h1m1 0h1m1 0h3m3 0h3m1 0h1m3 0h1m1 0h2m1 0h2m1 0h2M9 23.5h1m3 0h1m4 0h1m4 0h1m1 0h1m2 0h2m1 0h1m1 0h4M5 24.5h1m2 0h1m1 0h1m1 0h1m1 0h1m4 0h1m2 0h1m2 0h1m2 0h2m1 0h2M4 25.5h3m6 0h2m1 0h1m1 0h3m3 0h1m2 0h1m2 0h1m3 0h2M4 26.5h1m1 0h2m2 0h2m1 0h1m1 0h4m3 0h2m2 0h1m4 0h2m1 0h2M4 27.5h1m1 0h1m4 0h3m1 0h2m3 0h1m1 0h4m1 0h2m2 0h1m1 0h4M4 28.5h1m1 0h1m2 0h6m2 0h2m2 0h1m1 0h2m1 0h1m1 0h5m2 0h2M12 29.5h4m4 0h5m1 0h1m1 0h1m3 0h1m1 0h3M4 30.5h7m8 0h3m4 0h3m1 0h1m1 0h4M4 31.5h1m5 0h1m1 0h2m2 0h1m1 0h1m1 0h3m1 0h1m3 0h1m3 0h3M4 32.5h1m1 0h3m1 0h1m1 0h2m1 0h3m2 0h1m3 0h3m1 0h5m1 0h1M4 33.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m2 0h1m1 0h2m3 0h1m1 0h1m1 0h1M4 34.5h1m1 0h3m1 0h1m1 0h1m2 0h2m2 0h2m3 0h1m2 0h1m2 0h1m2 0h1M4 35.5h1m5 0h1m3 0h1m3 0h2m2 0h1m2 0h2m2 0h3m1 0h2M4 36.5h7m1 0h1m2 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m2 0h1m1 0h1\"/></svg>\n"
+</script><script>
+// Original pixel landscape, rendered once at its native pixel grid.
+function landscape() {
+  const c = document.createElement("canvas"),
+    g = c.getContext("2d");
+  c.width = 420;
+  c.height = 236;
+  let seed = 140;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  function rect(x, y, w, h, col) {
+    g.fillStyle = col;
+    g.fillRect(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h));
+  }
+  function grad(y, h, ...colors) {
+    const a = g.createLinearGradient(0, y, 0, y + h);
+    colors.forEach((v, i) => a.addColorStop(i / (colors.length - 1), v));
+    rect(0, y, 420, h, a);
+  }
+  grad(0, 166, "#081235", "#10337a", "#146ab7", "#25c8de", "#a5ffed");
+  for (let i = 0; i < 400; i++) {
+    let x = rand() * 420,
+      y = rand() * 131;
+    rect(x, y, 1, 1, rand() < 0.7 ? "#a3ebff80" : "#ecffff");
+    if (i % 22 == 0) {
+      rect(x - 1, y, 3, 1, "#c3ffff99");
+      rect(x, y - 1, 1, 3, "#c3ffff99");
+    }
+  }
+  const glow = g.createRadialGradient(297, 80, 24, 297, 80, 95);
+  glow.addColorStop(0, "#5ffbffab");
+  glow.addColorStop(1, "#60faff00");
+  rect(0, 0, 420, 170, glow);
+  for (let y = -32; y <= 32; y++) {
+    let w = Math.round(Math.sqrt(1050 - y * y));
+    rect(297 - w, 80 + y, w * 2, 1, y < 12 ? "#e4ffff" : "#bcfffb");
+  }
+  for (const [x, y, n] of [
+    [221, 57, 22],
+    [372, 31, 13],
+    [132, 68, 10],
+  ]) {
+    for (let i = 0; i < n; i++)
+      rect(x + i, y - i * 0.55, 2, 1, "rgba(206,255,255," + (1 - i / n) + ")");
+  }
+  for (let i = 0; i < 44; i++) {
+    const x = rand() * 450 - 20,
+      y = 55 + rand() * 85;
+    if (y < 94 && Math.abs(x - 300) < 72) continue;
+    for (let j = 0; j < 11; j++) {
+      const a = rand() * 47,
+        b = rand() * 9 * Math.sin(a / 15);
+      rect(x + a, y - b, rand() * 20 + 4, b + 1, "#78faff24");
+    }
+    rect(x - 10, y + 1, 65, 1, "#bcfbff55");
+  }
+  function pine(x, y, h, col) {
+    rect(x, y - h, 1, h, col);
+    for (let j = 2; j < h * 0.91; j++) {
+      let w = Math.floor(
+        ((j % Math.ceil(h / 5)) * 0.36 + j * 0.12) * (0.6 + rand() * 0.6),
+      );
+      rect(x - w, y - h + j, 2 * w + 1, 1, col);
+    }
+  }
+  function ridge(pts, col, light, t) {
+    let k = 1,
+      noise = 0,
+      heights = [];
+    for (let x = 0; x < 420; x++) {
+      if (x > pts[k][0]) k++;
+      let [a, b] = pts[k - 1],
+        [d, e] = pts[k];
+      noise = noise * 0.85 + rand() * 2.6 - 1.3;
+      let y = Math.floor(b + ((e - b) * (x - a)) / (d - a) + noise);
+      heights.push(y);
+      rect(x, y, 1, 168 - y, col);
+      if (t && rand() < 0.67) pine(x, y + 1, rand() * t + 2, col);
+    }
+    if (light)
+      heights.forEach((y, x) => {
+        let l = Math.min(
+          23,
+          Math.max(0, heights[Math.max(x - 10, 0)] - y) * 1.2 + rand() * 3,
+        );
+        for (let i = 0; i < l; i++)
+          if (rand() > 0.12) rect(x - i * 0.65, y + i, 2, 1, light);
+      });
+  }
+  ridge(
+    [
+      [0, 124],
+      [155, 95],
+      [210, 132],
+      [253, 95],
+      [278, 121],
+      [292, 112],
+      [335, 139],
+      [380, 84],
+      [420, 112],
+    ],
+    "#228bc0",
+    "#74e4ed",
+    0,
+  );
+  ridge(
+    [
+      [0, 82],
+      [105, 121],
+      [175, 76],
+      [248, 140],
+      [267, 127],
+      [284, 144],
+      [326, 122],
+      [338, 131],
+      [393, 65],
+      [420, 93],
+    ],
+    "#15589d",
+    "#359eda",
+    0,
+  );
+  ridge(
+    [
+      [0, 90],
+      [160, 112],
+      [195, 105],
+      [265, 153],
+      [299, 157],
+      [380, 118],
+      [420, 90],
+    ],
+    "#123e80",
+    null,
+    7,
+  );
+  ridge(
+    [
+      [0, 110],
+      [158, 125],
+      [227, 154],
+      [268, 165],
+      [315, 161],
+      [395, 130],
+      [420, 120],
+    ],
+    "#0a2757",
+    null,
+    13,
+  );
+  grad(166, 70, "#2dbbdb", "#1758a1", "#071641");
+  for (let i = 0; i < 950; i++) {
+    let x = rand() * 420,
+      y = rand() * 67;
+    rect(
+      x,
+      166 + y,
+      1 + rand() * 14,
+      1,
+      Math.abs(x - 292) < rand() * 40
+        ? "#9efffbd9"
+        : rand() < 0.5
+          ? "#091e666b"
+          : "#46efff46",
+    );
+  }
+  for (let x = 0; x < 420; x++) {
+    let y = 190 - Math.max(0, 240 - x) * 0.47 + Math.sin(x / 15) * 3;
+    if (x < 238) {
+      rect(x, y, 1, 236 - y, "#061839");
+      if (rand() < 0.3) pine(x, y, rand() * 42, "#061839");
+    }
+    if (x > 350) {
+      rect(x, 184 - (x - 350) * 0.4, 1, 100, "#061535");
+      if (rand() < 0.42) pine(x, 185 - (x - 350) * 0.4, rand() * 48, "#061535");
+    }
+  }
+  for (const [x, h] of [
+    [198, 115],
+    [222, 80],
+    [232, 57],
+    [411, 143],
+    [392, 104],
+    [373, 68],
+    [356, 46],
+  ])
+    pine(x, 209, h, "#040f26");
+  for (let x = 0; x < 420; x++) {
+    let y = 202 + Math.sin(x * 0.05) * 7 + rand() * 3;
+    if (x >= 343 && x < 353) y += 10;
+    if (x > 353) y -= Math.floor((x - 353) * 0.51);
+    rect(x, y, 1, 240 - y, "#040c20");
+    rect(x, y, 1, rand() * 3, "#187a9c");
+  }
+  // Lone hiker and windblown scarf
+  let X = 318,
+    Y = 199;
+  [
+    "   bbbb ",
+    "  bbbbbc",
+    "  bbbbbc",
+    "  bbbbb ",
+    "   bbb  ",
+    "  rrrrr ",
+    " gbbbbc ",
+    "ggbbbbbc",
+    "ggbbbbbc",
+    "ggbbbb c",
+    " bbbbb  ",
+    "  bbbb  ",
+    "  bb bb ",
+    "  bb bb ",
+    " bb  bbb",
+  ].forEach((row, j) =>
+    [...row].forEach((p, i) => {
+      if (p != " ")
+        rect(
+          X + i * 1.4,
+          Y - 21 + j * 1.4,
+          2,
+          2,
+          { b: "#040921", r: "#ff593c", c: "#78faff", g: "#122b56" }[p],
+        );
+    }),
+  );
+  for (let i = 0; i < 19; i++)
+    rect(X + 3 - i, Y - 14 + Math.sin(i * 0.4) * 1.4, 1, 2, "#ff593c");
+  return c.toDataURL();
+}
+document.documentElement.style.setProperty(
+  "--scene",
+  "url(" + landscape() + ")",
+);
+
+</script><script>
+const $ = (s) => document.querySelector(s),
+  all = (s) => document.querySelectorAll(s);
+const logo = $(".brand").outerHTML,
+  dialog = $("dialog"),
+  stage = $("#stage");
+const files = [
+  ["Lunar Valley.vpk", 512],
+  ["Aurora.zip", 256],
+  ["VitaDrop-teste.bin", 8],
+];
+const folders = ["Recebidos", "Jogos", "Emuladores", "Backups"];
+const pathFor = (i) =>
+  "ux0:data/VitaDrop/" + (i ? folders[i] : "received") + "/";
+const records = [{ name: "Atlas.zip", size: 84, folder: 0 }];
+let destination = 0,
+  delivered = null,
+  moving = null,
+  selected = 0;
+function availableName(name, folder, except = null) {
+  const dot = name.lastIndexOf(".");
+  let candidate = name,
+    i = 2;
+  while (
+    records.some(
+      (r) => r !== except && r.folder === folder && r.name === candidate,
+    )
+  ) {
+    candidate = name.slice(0, dot) + " (" + i++ + ")" + name.slice(dot);
+  }
+  return candidate;
+}
+function chooseFolder(record = null) {
+  moving = record;
+  selected = record ? record.folder : destination;
+  showFolders();
+}
+function showFolders() {
+  const name = moving ? moving.name : files[file][0];
+  const finalName = availableName(name, selected, moving);
+  const current = moving ? moving.folder : destination;
+  modal(
+    moving ? "Mover arquivo" : "Salvar no Vita",
+    '<p class="source">' +
+      icons.file +
+      name +
+      "</p>" +
+      '<div class="folders">' +
+      folders
+        .map(
+          (label, i) =>
+            '<button class="item" aria-pressed="' +
+            (selected === i) +
+            '" data-act="folder:' +
+            i +
+            '">' +
+            icons["folder-open"] +
+            "<span>" +
+            label +
+            (current === i ? " · atual" : "") +
+            "<small>" +
+            pathFor(i) +
+            "</small></span>" +
+            (selected === i ? icons.check : "") +
+            "</button>",
+        )
+        .join("") +
+      "</div>" +
+      button("newFolder", "Nova pasta", "plus", "addFolder") +
+      (finalName !== name
+        ? '<p class="notice">Já existe um arquivo com esse nome. Para manter os dois, vamos salvar como <strong>' +
+          finalName +
+          "</strong>.</p>"
+        : "") +
+      (selected === 1
+        ? "<p>Esta pasta organiza arquivos de jogos. Salvar aqui não instala o jogo.</p>"
+        : "") +
+      '<button data-act="applyFolder" class="action primary" ' +
+      (moving && current === selected ? "disabled" : "") +
+      ">" +
+      (moving ? "Mover para " : "Salvar em ") +
+      folders[selected] +
+      "</button>",
+  );
+}
+function newFolder() {
+  modal(
+    "Nova pasta",
+    '<p>ux0:data/VitaDrop/</p><form id="folderForm"><input aria-label="Nome da pasta" placeholder="Nome da pasta" maxlength="18" required autocomplete="off"><p role="alert"></p><button class="action primary">Criar e selecionar</button></form>' +
+      button("backFolders", "Cancelar", "", "cancel"),
+  );
+  const input = $("#folderForm input");
+  input.focus();
+  $("#folderForm").onsubmit = (e) => {
+    e.preventDefault();
+    const label = input.value.trim().normalize("NFC");
+    if (
+      !/^[\p{L}\p{N} _-]{1,18}$/u.test(label) ||
+      !/[\p{L}\p{N}]/u.test(label)
+    ) {
+      $("#folderForm p").textContent =
+        "Use letras, números, espaços, hífen ou sublinhado.";
+      return;
+    }
+    if (
+      [...folders, "received"].some(
+        (f) => f.toLowerCase() === label.toLowerCase(),
+      )
+    ) {
+      $("#folderForm p").textContent = "Essa pasta já existe.";
+      return;
+    }
+    selected = folders.push(label) - 1;
+    showFolders();
+  };
+}
+function details(record, updated = false) {
+  const folder = record ? record.folder : destination;
+  modal(
+    updated ? "Arquivo movido" : "Pasta no Vita",
+    "<p>" +
+      (record ? record.name : files[file][0]) +
+      "</p><strong>" +
+      folders[folder] +
+      "</strong><p>" +
+      pathFor(folder) +
+      "</p>" +
+      (record
+        ? button(
+            "move:" + records.indexOf(record),
+            "Mover arquivo",
+            "folder-open",
+            "action primary",
+          )
+        : step === 1 || step === 2
+          ? button(
+              "destination",
+              "Alterar pasta",
+              "folder-open",
+              "action primary",
+            )
+          : ""),
+  );
+}
+const steps = ["Conectar", "Escolher", "Confirmar", "Transferir", "Concluído"];
+const views = ["Ambos", "iPhone", "PS Vita"];
+const signals =
+  '<div class="bars"></div>' + icons.wifi + '<div class="battery"></div>';
+$(".signals").innerHTML = signals;
+$(".close").innerHTML = icons.x;
+$("#reset").innerHTML = icons["rotate-ccw"];
+let view = matchMedia("(max-width:850px)").matches ? 1 : 0,
+  step = 3,
+  percent = 64,
+  file = 0,
+  paused = false,
+  pairing = false,
+  rejected = false,
+  timer,
+  playing = false,
+  offline = false;
+const button = (act, label, icon = "", cls = "") =>
+  '<button class="' +
+  cls +
+  '" data-act="' +
+  act +
+  '">' +
+  (icons[icon] || "") +
+  label +
+  "</button>";
+const bind = (node, action, title) => {
+  node.dataset.act = action;
+  node.title = title;
+  node.setAttribute("aria-label", title);
+};
+function resize() {
+  const area = $("main").getBoundingClientRect();
+  const k = Math.min(
+    (area.width - (area.width < 650 ? 24 : 90)) / stage.offsetWidth,
+    (area.height - (area.height > 600 ? 48 : 22)) / stage.offsetHeight,
+    view === 0 ? 1.18 : 1.45,
+  );
+  stage.style.setProperty("--scale", k);
+}
+new ResizeObserver(resize).observe($("main"));
+function setView(n) {
+  view = n;
+  $(".phone").hidden = n === 2;
+  $(".vita").hidden = n === 1;
+  stage.classList.toggle("both", !n);
+  stage.classList.toggle("vitaOnly", n === 2);
+  $("#views").innerHTML = views
+    .map((v, i) =>
+      button(
+        "view" + i,
+        v,
+        ["panels-left-right", "smartphone", "gamepad-2"][i],
+      ),
+    )
+    .join("");
+  all("#views button").forEach((b, i) =>
+    b.setAttribute("aria-pressed", i === view),
+  );
+  resize();
+}
+function setTheme(light) {
+  document.documentElement.classList.toggle("light", light);
+  $("#theme").innerHTML = icons[light ? "moon" : "sun"];
+  bind($("#theme"), "theme", light ? "Fundo escuro" : "Fundo claro");
+}
+for (let i = 0; i < 4; i++) {
+  $(".dpad").innerHTML += '<div style="--angle:' + i * 90 + 'deg">▲</div>';
+  $(".keys").innerHTML +=
+    '<button disabled style="--angle:' +
+    i * 90 +
+    'deg"><span>' +
+    ["△", "○", "×", "□"][i] +
+    "</span></button>";
+}
+function progress(vita) {
+  const size = files[file][1];
+  const sent = ((percent * size) / 100).toLocaleString("pt-BR", {
+    maximumFractionDigits: 1,
+  });
+  const stat = offline
+    ? "Sem conexão"
+    : paused
+      ? "Em pausa"
+      : percent === 100
+        ? "Verificando…"
+        : "Enviando";
+  const speed = size / 128;
+  const eta = Math.ceil(((100 - percent) * size) / 100 / speed);
+  const amount = sent + " de " + size + " MB";
+  const value = '<span class="percent">' + percent + "%</span>";
+  return (
+    '<div class="progress"><div class="row">' +
+    (vita
+      ? value + '<span class="meta">' + amount + "</span>"
+      : "<span>" + stat + "</span>" + value) +
+    '</div><div class="track" role="progressbar" aria-label="Transferência" aria-valuenow="' +
+    percent +
+    '"><div style="width:' +
+    percent +
+    '%"></div></div><div class="row meta">' +
+    (paused || offline || percent === 100
+      ? "<span>" + (vita ? "Progresso salvo" : amount) + "</span>"
+      : (vita
+          ? "<span>" + speed.toLocaleString("pt-BR") + " MB/s</span>"
+          : "<span>" + amount + "</span>") +
+        "<span>" +
+        (eta >= 60 ? Math.floor(eta / 60) + " min " : "") +
+        (eta % 60) +
+        " s restantes</span>") +
+    "</div></div>"
+  );
+}
+const key = (a, k, label) => button(a, "<b>" + k + "</b>" + label);
+function render() {
+  const [original, size] = files[file];
+  const name = step === 4 ? delivered.name : original;
+  const folder = step === 4 ? delivered.folder : destination;
+  const folderButton = button(
+    step === 4 ? "move:" + records.indexOf(delivered) : "destination",
+    "<span>" +
+      (step === 4 ? "Mover de " : "Salvar em ") +
+      folders[folder] +
+      "</span>" +
+      icons["chevron-right"],
+    "folder-open",
+    "destination",
+  );
+  const action = (a, t, i, primary = true) =>
+    button(a, t, i, "action " + (primary ? "primary" : "solid"));
+  let phone = "",
+    vita = "",
+    extra = "",
+    hint = "",
+    yes = "",
+    no = "";
+  const head = (h, p) => "<h1>" + h + "</h1><p>" + p + "</p>";
+  const title = (h, p) => "<h2>" + h + "</h2><p>" + p + "</p>";
+  const approve = () =>
+    '<div class="vbuttons">' +
+    key(yes, "×", "Aceitar") +
+    key(no, "○", "Recusar") +
+    "</div>";
+  const switching =
+    view === 1 ? action("view2", "Ver PS Vita", "gamepad-2", false) : "";
+  const connected =
+    '<div class="chip"><span class="dot"></span>PS Vita Slim</div>';
+  if (step === 0 && !pairing) {
+    phone =
+      head(
+        "Conectar PS Vita",
+        "Abra o VitaDrop no console e use a mesma rede Wi-Fi.",
+      ) + action("scan", "Escanear QR Code", "scan-line");
+    vita = title(
+      "Conectar iPhone",
+      "Escaneie o QR Code no<br>VitaDrop do iPhone.",
+    );
+    extra = '<div class="qr">' + demoQR + "</div>";
+    hint = button("scan", "Simular leitura", "scan-line");
+  } else if (step === 0 || step === 2) {
+    yes = pairing ? "pair" : "accept";
+    no = "deny";
+    phone =
+      head(
+        pairing ? "Confirmar conexão" : name,
+        "Pressione × no Vita para " +
+          (pairing ? "parear o iPhone." : "receber o arquivo."),
+      ) +
+      switching +
+      button("cancel", "Cancelar", "", "cancel");
+    vita =
+      title(
+        pairing ? "Parear iPhone?" : "Receber arquivo?",
+        pairing
+          ? "iPhone 15 Pro Max"
+          : name + " · " + size + " MB<br>De iPhone 15 Pro Max",
+      ) +
+      (step === 2 ? folderButton : "") +
+      approve();
+    hint = "Aguardando confirmação";
+  } else if (step === 1) {
+    phone =
+      head(
+        rejected ? "Pedido recusado" : name,
+        rejected
+          ? "O Vita recusou o arquivo. Você pode tentar de novo."
+          : size + " MB · Pronto para enviar",
+      ) +
+      folderButton +
+      action(
+        "send",
+        rejected ? "Tentar novamente" : "Enviar ao Vita",
+        "arrow-up",
+      ) +
+      button("files", "Escolher outro arquivo", "", "cancel");
+    vita = title("Pronto para receber", "Conectado ao iPhone 15 Pro Max");
+    hint = "Aguardando envio";
+  } else if (step === 3) {
+    let label = offline ? "Reconectar" : paused ? "Retomar" : "Pausar";
+    yes = offline ? "recover" : "toggle";
+    phone =
+      "<h1>" +
+      name +
+      "</h1>" +
+      progress(false) +
+      action(
+        yes,
+        label,
+        offline ? "wifi" : paused ? "play" : "pause",
+        paused || offline,
+      );
+    vita =
+      "<h2>" +
+      (offline
+        ? "Conexão perdida"
+        : paused
+          ? "Em pausa"
+          : percent === 100
+            ? "Verificando…"
+            : "Recebendo") +
+      "</h2><p>" +
+      name +
+      "</p>" +
+      progress(true);
+    hint =
+      key(yes, "×", label) + button("details", folders[folder], "folder-open");
+  } else {
+    phone =
+      head(
+        "Envio concluído",
+        name + " · " + size + " MB<br>Integridade verificada",
+      ) +
+      folderButton +
+      action("files", "Enviar outro arquivo", "plus");
+    vita = title(
+      "Arquivo recebido",
+      name +
+        " · " +
+        size +
+        ' MB<br><span class="accent">Integridade verificada</span>',
+    );
+    vita += button(
+      "details",
+      folders[folder] + icons["chevron-right"],
+      "folder-open",
+      "destination",
+    );
+    hint = key("move:" + records.indexOf(delivered), "□", "Mover arquivo");
+  }
+  $("#ios").innerHTML =
+    '<div class="top row">' +
+    logo +
+    '<button class="gear" data-act="settings" aria-label="Ajustes">' +
+    icons.settings +
+    '</button></div><div class="info">' +
+    (step === 0
+      ? ""
+      : offline
+        ? '<div class="chip">Wi-Fi desconectado</div>'
+        : connected) +
+    phone +
+    '</div><div class="tabs">' +
+    button("home", "Enviar", "send", "current") +
+    button("history", "Histórico", "history") +
+    "</div>";
+  $("#console").innerHTML =
+    '<div class="vbar">' +
+    logo +
+    '<div class="signals">' +
+    icons[offline ? "wifi-off" : "wifi"] +
+    '<div class="battery"></div></div></div><div class="vbody">' +
+    vita +
+    "</div>" +
+    extra +
+    '<div class="vfoot"><span>' +
+    hint +
+    "</span><span>" +
+    icons["hard-drive"] +
+    " 18,6 GB livres</span></div>";
+  $("#mobileActions").innerHTML =
+    (step === 0 && pairing) || step === 2
+      ? approve() +
+        (step === 2 ? button("destination", "Pasta", "folder-open") : "")
+      : step === 1
+        ? button("view1", "Escolher no iPhone", "smartphone")
+        : hint;
+  all(".keys button").forEach((b, i) => {
+    const act =
+      i === 2
+        ? yes
+        : i === 1
+          ? no
+          : i === 3 && step === 2
+            ? "destination"
+            : i === 3 && step === 4
+              ? "move:" + records.indexOf(delivered)
+              : "";
+    b.disabled = !act;
+    bind(
+      b,
+      act,
+      act
+        ? {
+            pair: "Parear",
+            accept: "Receber",
+            deny: "Recusar",
+            toggle: paused ? "Retomar" : "Pausar",
+            recover: "Reconectar",
+            destination: "Escolher pasta",
+            [act.startsWith("move:") ? act : "move"]: "Mover arquivo",
+          }[act]
+        : b.textContent,
+    );
+  });
+  all("#steps button").forEach((b, i) =>
+    b.setAttribute("aria-pressed", i === step),
+  );
+  $("#play").innerHTML = icons[playing ? "pause" : "play"];
+  bind(
+    $("#play"),
+    "auto",
+    playing ? "Pausar demonstração" : "Reproduzir demonstração",
+  );
+  $(".sr").textContent = steps[step] + (step === 3 ? " " + percent + "%" : "");
+}
+function stop() {
+  clearTimeout(timer);
+  playing = false;
+}
+function go(n, p = 0) {
+  if (n === 4 && !delivered) {
+    delivered = {
+      name: availableName(files[file][0], destination),
+      size: files[file][1],
+      folder: destination,
+    };
+    records.unshift(delivered);
+  }
+  if (n !== 4) delivered = null;
+  step = n;
+  percent = p;
+  rejected = false;
+  paused = false;
+  offline = false;
+  pairing = false;
+  render();
+}
+function run() {
+  playing = true;
+  render();
+  function tick() {
+    if (dialog.open) {
+      timer = setTimeout(tick, 250);
+      return;
+    }
+    if (step === 0 && !pairing) {
+      pairing = true;
+      render();
+    } else if (step < 3) go(step + 1);
+    else if (step === 3 && percent < 100) {
+      percent = Math.min(100, percent + 1);
+      all(".progress").forEach((el, i) => (el.outerHTML = progress(i === 1)));
+      if (percent === 100) render();
+    } else {
+      stop();
+      go(4);
+      return;
+    }
+    schedule();
+  }
+  function schedule() {
+    timer = setTimeout(
+      tick,
+      step === 3 ? (percent === 100 ? 1150 : 115) : 2100,
+    );
+  }
+  schedule();
+}
+function modal(h, content) {
+  $("article").innerHTML = "<h2>" + h + "</h2>" + content;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function item(a, i, t, p) {
+  return button(
+    a,
+    "<span>" + t + "<small>" + p + "</small></span>" + icons["chevron-right"],
+    i,
+    "item",
+  );
+}
+function handle(a) {
+  if (a.startsWith("view")) {
+    setView(+a.slice(-1));
+    render();
+    return;
+  }
+  if (a === "theme") {
+    setTheme(!document.documentElement.classList.contains("light"));
+    return;
+  }
+  if (a === "home" && !dialog.open) return;
+  if (a === "destination") {
+    chooseFolder();
+    return;
+  }
+  if (a === "newFolder") {
+    newFolder();
+    return;
+  }
+  if (a === "backFolders") {
+    showFolders();
+    return;
+  }
+  if (a.startsWith("folder:")) {
+    selected = Number(a.split(":")[1]);
+    showFolders();
+    $(`[data-act="${a}"]`).focus();
+    return;
+  }
+  if (a.startsWith("move:")) {
+    chooseFolder(records[Number(a.split(":")[1])]);
+    return;
+  }
+  if (a.startsWith("record:")) {
+    details(records[Number(a.split(":")[1])]);
+    return;
+  }
+  if (a === "applyFolder") {
+    if (moving) {
+      moving.name = availableName(moving.name, selected, moving);
+      moving.folder = selected;
+      details(moving, true);
+    } else {
+      destination = selected;
+      dialog.close();
+    }
+    render();
+    return;
+  }
+  const running = playing;
+  if (!["guide", "history", "settings", "details"].includes(a)) stop();
+  if (dialog.open) dialog.close();
+  if (a.startsWith("step")) {
+    const n = +a.slice(-1);
+    go(n, n === 3 ? 64 : 0);
+    return;
+  }
+  if (a.startsWith("file") && a !== "files") {
+    file = +a.slice(-1);
+    destination = 0;
+    go(1);
+    return;
+  }
+  switch (a) {
+    case "reset":
+      file = 0;
+      destination = 0;
+      go(0);
+      break;
+    case "auto":
+      if (!running) {
+        if (step === 4) go(0);
+        paused = offline = rejected = false;
+        run();
+        return;
+      }
+      break;
+    case "scan":
+      pairing = true;
+      if (view === 1) setView(2);
+      break;
+    case "deny":
+    case "cancel":
+      go(pairing ? 0 : 1);
+      rejected = a === "deny" && step === 1;
+      if (view === 2) setView(1);
+      break;
+    case "pair":
+      go(1);
+      if (view === 2) setView(1);
+      break;
+    case "send":
+      go(2);
+      if (view === 1) setView(2);
+      break;
+    case "accept":
+      go(3);
+      run();
+      return;
+    case "toggle":
+    case "recover":
+      offline = false;
+      paused = a === "toggle" && !paused;
+      if (!paused) {
+        run();
+        return;
+      }
+      break;
+    case "lose":
+      offline = true;
+      break;
+    case "files":
+      modal(
+        "Escolher arquivo",
+        "<p>Arquivos de exemplo para a demonstração.</p>" +
+          files
+            .map(([n, s], i) => item("file" + i, "file", n, s + " MB"))
+            .join(""),
+      );
+      break;
+    case "home":
+      if (running) {
+        run();
+        return;
+      }
+      break;
+    case "history":
+      modal(
+        "Histórico",
+        (step !== 4 && step !== 0
+          ? item("home", "send", files[file][0], steps[step])
+          : "") +
+          records
+            .map((r, i) =>
+              item(
+                "record:" + i,
+                "circle-check",
+                r.name,
+                r.size + " MB · " + folders[r.folder] + " · Verificado",
+              ),
+            )
+            .join(""),
+      );
+      break;
+    case "details":
+      details(delivered);
+      break;
+    case "settings":
+      modal(
+        "Ajustes",
+        item("reset", "qr-code", "Novo pareamento", "Reinicia a demonstração") +
+          item(
+            "details",
+            "folder-open",
+            "Pasta no Vita",
+            "Onde os arquivos ficam salvos",
+          ) +
+          (step === 3
+            ? item(
+                offline ? "recover" : "lose",
+                "wifi-off",
+                offline ? "Restaurar conexão" : "Simular queda de Wi-Fi",
+                "Teste a retomada do envio",
+              )
+            : ""),
+      );
+      break;
+    case "guide":
+      modal(
+        "Guia do protótipo",
+        '<p>Explore as telas do iPhone e do PS Vita. Os botões nos aparelhos são interativos. Nenhum arquivo é enviado e o QR é ilustrativo.</p><p>Use as etapas para mudar de tela ou ▶ para animar a demonstração em tempo acelerado. Os tamanhos e tempos são exemplos.</p><p>Escolha a pasta no iPhone antes de enviar ou no Vita antes de aceitar. Depois, use □ no Vita ou abra o Histórico no iPhone para mover um arquivo. As pastas são simuladas e duram até recarregar a página.</p><p>No Vita, clique em × para aceitar ou ○ para recusar. No iPhone, use a engrenagem durante o envio para simular uma queda de Wi-Fi.</p><h3>Referências de UX</h3><p><a href="https://support.apple.com/pt-br/guide/iphone/-iphcd8b9f0af/ios">AirDrop</a> · escolha do destino<br><a href="https://localsend.org/">LocalSend</a> · envio pela rede local<br><a href="https://manuals.playstation.net/document/pb/psvita/cm/wifi_pc.html">PS Vita</a> · registro de dispositivos</p>' +
+          button(
+            "reset",
+            "Começar pelo pareamento",
+            "rotate-ccw",
+            "action primary",
+          ),
+      );
+      break;
+  }
+  render();
+}
+$("#steps").innerHTML = steps.map((s, i) => button("step" + i, s)).join("");
+all("#steps button").forEach((b, i) => (b.dataset.number = i + 1));
+bind($("#reset"), "reset", "Reiniciar demonstração");
+bind($("#guide"), "guide", "Guia do protótipo");
+$("#guide").insertAdjacentHTML("afterbegin", icons["circle-help"]);
+$(".close").onclick = () => dialog.close();
+dialog.onclick = (e) => {
+  if (e.target === dialog) dialog.close();
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]");
+  if (b?.dataset.act) handle(b.dataset.act);
+});
+setTheme(false);
+setView(view);
+render();
+
+</script>
+</html>
+
+<!-- Lucide icons
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
