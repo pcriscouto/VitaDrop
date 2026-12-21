@@ -21,7 +21,7 @@ Os scripts baixam Mbed TLS 3.6.2, com SHA-256 conferido, e QR Code Generator v1.
 
 ```sh
 scripts/build-receiver.sh host      # receptor para o Mac (testes)
-scripts/build-receiver.sh vita      # build/vita/VitaDrop.vpk
+scripts/build-receiver.sh vita      # build/vita/VitaDrop.vpk e vitadrop_core.suprx
 xcodegen generate --spec ios/project.yml
 open ios/VitaDrop.xcodeproj         # escolha sua equipe de assinatura
 ```
@@ -37,14 +37,18 @@ python3 scripts/test-integration.py --ui-simulator <UUID>            # + interfa
 scripts/vita-preview.sh                                              # PNG de cada tela do Vita
 ```
 
-- **Receptor no Mac:** roda em loopback, numa pasta temporária. Cobre pareamento, sessões, limites, queda no meio de um bloco, reinício, journal corrompido, hash calculado durante o recebimento (inclusive com o estado ausente ou danificado), cache de hash, mover, copiar e apagar. Também roda com `-DVD_SANITIZE=ON` (ASan/UBSan) e com ThreadSanitizer.
+- **Receptor no Mac:** roda em loopback, numa pasta temporária. Cobre pareamento, confiança e revogação, limites, queda no meio de um bloco, reinício, journal corrompido, hash calculado durante o recebimento (inclusive com o estado ausente ou danificado), cache de hash, mover, copiar e apagar. Também roda com `-DVD_SANITIZE=ON` (ASan/UBSan) e com ThreadSanitizer.
 - **Cliente Swift:** usa a implementação Swift real contra o receptor do Mac, com interrupção, retomada e conferência independente do SHA-256.
+- **Núcleo no Mac:** `vitadrop-host --core --port N --mdns-port N` roda o supervisor real. O teste cobre a troca com o app no meio de um bloco, o app que trava, a revogação e pacotes mDNS malformados. Com `--ip <IP da rede> --mdns-port 5353`, dá para vê-lo com `dns-sd -B _vitadrop._tcp`. Não prova memória nem estabilidade dentro do SceShell; isso só o console mostra.
 - **Prévias:** `vita-preview.sh` compila a interface do Vita sobre um substituto do `vita2d` e desenha cada estado em `build/vita-preview/`. A prova final é sempre o console.
 
 ## Protocolo (resumo)
 
 - **Pareamento:** o QR traz endereço, porta, impressão digital SHA-256 do certificado e um segredo de uso único. O iPhone fixa o certificado e troca o segredo por um token guardado no Keychain, depois que alguém aperta ✕ no Vita.
-- **Sessão (`/v2/session`):** é autorizada uma vez por abertura do app no Vita. Enquanto ela dura, envios e operações de arquivo não pedem nova confirmação.
+- **Confiança (`/v2/session`):** o ✕ do pareamento autoriza o iPhone e fica gravado em `trust.state`, preso ao resumo do token atual. `DELETE` ou ○ no Vita revoga, também de forma persistente; depois disso, `POST` pede ✕ de novo.
+- **Descoberta:** o receptor anuncia `_vitadrop._tcp` por mDNS, com a impressão digital do certificado em `fp` e o endereço em `at`. O `at` muda o registro TXT quando o endereço muda; sem isso, o iOS não avisa o app. O iPhone só aceita o anúncio com a impressão do Vita pareado, e o TLS continua fixado.
+- **Núcleo em segundo plano (`vitadrop_core.suprx`):** `core_supervisor.c` roda o mesmo servidor sem tela, dentro do SceShell. Não pareia (`pair_in_app`) nem pede ✕ (`confirmation_unavailable`). Também não inicia a rede: espera a do sistema, para não tomar o lugar dela.
+- **Troca entre app e núcleo:** os dois dividem porta, identidade e pasta, então só um atende por vez. O app mantém um sinal em `core.pause`. O núcleo termina o pedido em curso (avisando em `core.busy`), fecha a porta e grava `core.yielded`; só então o app atende. O núcleo retoma quando o app fecha ou fica 20 s sem sinal.
 - **Transferência (`/v2/transfers/<id>`):**
   - `PUT` declara nome, tamanho, SHA-256 e destino.
   - `PUT .../data` envia blocos de até `block_max` bytes (32 MiB). Receptores antigos aceitam 4 MiB.
@@ -55,6 +59,6 @@ scripts/vita-preview.sh                                              # PNG de ca
 ## Desempenho no Vita
 
 - **TLS:** a cifra ChaCha20-Poly1305 é a preferida, porque o Cortex-A9 não tem instruções de AES.
-- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB e calcula o hash.
-- **CPU:** fica a 444 MHz com o app aberto. Barramento e GPU continuam no padrão, porque subi-los causou travamento da GPU num Vita Slim.
+- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB (256 KiB no núcleo) e calcula o hash.
+- **CPU:** fica a 444 MHz com o app aberto. O núcleo não muda a frequência, então deve ser mais lento. Barramento e GPU continuam no padrão, porque subi-los causou travamento da GPU num Vita Slim.
 - **Medida real:** cerca de 2,2 MB/s num Vita Slim com iPhone 15 Pro Max.

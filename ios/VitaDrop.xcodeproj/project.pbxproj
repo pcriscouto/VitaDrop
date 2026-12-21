@@ -23,6 +23,7 @@
 		90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */; };
 		99253CA7F9975B02D4CBE294 /* RemoteTreeOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */; };
 		9F67759FEDDE9E38342F61C0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9CF53D771437D387653283A /* Theme.swift */; };
+		A7853D77B7B3D6D458492C4F /* VitaLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2290A25E02AAE8CA53ED0A5A /* VitaLocator.swift */; };
 		BA95DB816126F203480F9DB4 /* LocalNetworkProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */; };
 		D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 874284410F9BC5A417B6ECB5 /* TransferRecord.swift */; };
 		DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DD0E53F849BC678DF5C709 /* TransferStore.swift */; };
@@ -55,6 +56,7 @@
 /* Begin PBXFileReference section */
 		05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTreeOperation.swift; sourceTree = "<group>"; };
 		133D19C85862187CF019E4EF /* VitaDropTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VitaDropTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2290A25E02AAE8CA53ED0A5A /* VitaLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaLocator.swift; sourceTree = "<group>"; };
 		233A17D4F9CB2F74323A19A3 /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
 		25AE39907B1EE6527B53E11F /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
 		3246CD18E22F8CA3EE314BA5 /* TransferError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferError.swift; sourceTree = "<group>"; };
@@ -206,6 +208,7 @@
 				4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */,
 				6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */,
 				AC24293E098A52D77483DCDE /* TransferClient.swift */,
+				2290A25E02AAE8CA53ED0A5A /* VitaLocator.swift */,
 			);
 			path = Infrastructure;
 			sourceTree = "<group>";
@@ -351,6 +354,7 @@
 				D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */,
 				DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */,
 				90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */,
+				A7853D77B7B3D6D458492C4F /* VitaLocator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

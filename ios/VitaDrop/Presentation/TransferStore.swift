@@ -11,8 +11,15 @@ final class TransferStore {
     private var timingStart: ContinuousClock.Instant?
     private var timingOffset: UInt64 = 0
     var message = "Pareie seu Vita para começar."
-    var isBusy = false
+    var isBusy = false {
+        didSet { if !isBusy, let sighting = pendingSighting { adopt(sighting) } }
+    }
+    /// An address seen during a transfer, applied once it ends.
+    private var pendingSighting: VitaLocator.Sighting?
     var showNetworkSettings = false
+    /// The paired Vita answered Bonjour on this network just now.
+    var vitaNearby = false
+    private let locator = VitaLocator()
     private var task: Task<Void, Never>?
     private let folder: URL
     private var recordURL: URL { folder.appendingPathComponent("transfer.json") }
@@ -26,6 +33,33 @@ final class TransferStore {
             if stored.complete { progress = stored.size }
             message = stored.complete ? "Arquivo recebido pelo Vita." : "Arquivo pronto para enviar ou retomar."
         } else if device != nil { message = "Vita pareado. Selecione um arquivo." }
+        startLocating()
+    }
+
+    /// Follows the paired console by name: a new IP after a router restart or
+    /// a different network no longer needs a new QR code.
+    func startLocating() {
+        pendingSighting = nil
+        // An empty network reports nothing, so start from "not seen yet".
+        vitaNearby = false
+        guard let fingerprint = device?.fingerprint else { locator.stop(); return }
+        locator.start(fingerprint: fingerprint) { [weak self] sighting in
+            self?.adopt(sighting)
+        } lost: { [weak self] in
+            self?.vitaNearby = false
+        }
+    }
+
+    private func adopt(_ sighting: VitaLocator.Sighting) {
+        guard var current = device else { pendingSighting = nil; return }
+        vitaNearby = true
+        // The operation in flight keeps its address; the next one uses the new.
+        guard !isBusy else { pendingSighting = sighting; return }
+        pendingSighting = nil
+        guard current.host != sighting.host || current.port != sighting.port else { return }
+        current.host = sighting.host
+        current.port = sighting.port
+        do { try DeviceKeychain.save(current); device = current } catch { return }
     }
 
     func pair(_ raw: String) {
@@ -52,6 +86,7 @@ final class TransferStore {
                     let paired = try await TransferClient.pair(descriptor)
                     try DeviceKeychain.save(paired)
                     device = paired
+                    startLocating()
                     showNetworkSettings = false
                     message = "Vita pareado. Pronto para enviar."
                     writeDiagnostic(report: report, error: nil)
@@ -98,7 +133,7 @@ final class TransferStore {
 
     func forget() {
         guard !isBusy else { return }
-        do { try DeviceKeychain.remove(); device = nil; message = "Pareie o Vita novamente." }
+        do { try DeviceKeychain.remove(); device = nil; startLocating(); message = "Pareie o Vita novamente." }
         catch { message = error.localizedDescription }
     }
 
@@ -156,7 +191,7 @@ final class TransferStore {
         task = Task {
             defer { isBusy = false }
             do {
-                message = "Autorize a sessão no Vita, se solicitado…"
+                message = "Conectando… Se o Vita pedir, aperte X."
                 let result = try await client.sendResuming(pending, file: file) { state in
                     await self.updateProgress(state)
                 }

@@ -35,7 +35,9 @@ Ele serve para mandar ao seu Vita os seus próprios pacotes homebrew, saves, mú
 
 ## Destaques
 
-- **Pareamento por QR Code**, com confirmação física no Vita: nada é aceito sem você apertar ✕.
+- **Pareamento por QR Code**, com confirmação física no Vita: você aperta ✕ uma vez para autorizar o iPhone e pode revogar com ○.
+- **Acha o Vita sozinho:** o iPhone reconhece o console na rede mesmo que o endereço mude.
+- **Recebe com o app fechado (experimental):** um plugin opcional atende em segundo plano. Ainda não testado num console real; veja o [tutorial](docs/TUTORIAL.md#6-receba-com-o-app-fechado-experimental).
 - **Conexão cifrada (TLS)**, com o certificado do console fixado pelo QR. Os dados não saem da sua rede.
 - **Retomada automática:** se o Wi-Fi cair, o envio continua de onde parou.
 - **Integridade garantida:** cada arquivo é conferido com SHA-256 antes de ser dado como entregue.
@@ -67,12 +69,12 @@ iPhone ──HTTPS (certificado fixado pelo QR)──▶ PS Vita
 
 - O receptor é escrito em C com VitaSDK, libvita2d e Mbed TLS. Ele roda no Vita e também no Mac, para testes.
 - O app do iPhone é escrito em SwiftUI e usa CryptoKit, VisionKit e URLSession.
-- O protocolo, a compilação e os testes estão em [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+- O protocolo, a compilação e os testes estão em [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md). O que falta e os riscos conhecidos, em [docs/ROTEIRO.md](docs/ROTEIRO.md).
 
 ## Compilar
 
 ```sh
-scripts/build-receiver.sh vita          # gera build/vita/VitaDrop.vpk
+scripts/build-receiver.sh vita          # gera build/vita/VitaDrop.vpk, com o plugin dentro
 xcodegen generate --spec ios/project.yml
 open ios/VitaDrop.xcodeproj             # escolha sua equipe de assinatura
 ```

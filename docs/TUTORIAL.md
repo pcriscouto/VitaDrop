@@ -17,7 +17,7 @@ Este guia leva você da instalação ao primeiro arquivo recebido no PS Vita. Le
 3. No VitaShell, entre em `ux0:` e depois em `data`, selecione `VitaDrop.vpk` e aperte **✕**. Confirme a instalação.
 4. A bolha do VitaDrop aparece na tela inicial com o ícone do app.
 
-> Para atualizar para uma versão nova, repita estes passos. O pareamento e os arquivos recebidos continuam onde estavam.
+> Para atualizar para uma versão nova, repita estes passos. O pareamento e os arquivos recebidos continuam onde estavam. Vindo da 0.1, o Vita pede ✕ mais uma vez no primeiro envio.
 
 ## 2. Instale o app no iPhone
 
@@ -45,7 +45,7 @@ Você tem 90 segundos para responder. Se o tempo acabar, escaneie de novo. Para 
 1. No iPhone, toque em **Selecione um arquivo** e escolha um item do app Arquivos. Para mandar vários itens, use **Vários arquivos ou pastas**.
 2. Toque no **destino** se quiser mudar a pasta. O padrão é `ux0:data/VitaDrop/received`.
 3. Toque em **Enviar ao Vita**.
-4. Na primeira vez em cada abertura do app no Vita, ele pergunta **Permitir envio de arquivos?**. Aperte **✕**. A partir daí a sessão fica ativa e os próximos envios chegam sozinhos, sem apertar nada.
+4. O ✕ que você apertou no pareamento já autoriza este iPhone. Os envios chegam sozinhos, mesmo depois de fechar e abrir o app. Para tirar o acesso, aperte **○ Revogar acesso** no Vita; o próximo envio volta a pedir ✕.
 
 <img src="images/vita-receiving.png" width="560" alt="Vita recebendo">
 
@@ -56,12 +56,37 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 - **Mover para outra pasta pelo Vita:** depois de um recebimento, aperte **□ Mover para pasta**. Navegue com o direcional, entre nas pastas com **✕**, volte com **○**, troque entre `ux0:` e `uma0:` com **L/R** e confirme com **□ Mover aqui**.
 - **Pelo iPhone:** use **Mover** ou **Localizar** no cartão do arquivo entregue, ou a aba **Explorar** para navegar nas pastas do Vita.
 
+## 6. Receba com o app fechado (experimental)
+
+O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, sem abrir o app. **Ele ainda não foi testado num console real.** Um plugin com defeito pode travar a tela inicial, então não pule a cópia de segurança.
+
+1. Pareie o iPhone pelo app (seção 3). O plugin não pareia sozinho.
+2. No VitaShell, abra a pasta do taiHEN: `ux0:tai/` se existir um `config.txt` nela; senão, `ur0:tai/`. Copie esse `config.txt` para um lugar seguro.
+3. Copie `ux0:app/VDROP0001/vitadrop_core.suprx`, que vem com o app, para `ur0:tai/`.
+4. No `config.txt`, logo abaixo da linha `*main`, acrescente a linha abaixo. Se não houver `*main`, crie-a no fim do arquivo.
+
+   ```
+   ur0:tai/vitadrop_core.suprx
+   ```
+
+5. Reinicie o Vita e espere uns dez segundos. Abra o VitaDrop: a tela deve dizer **Segundo plano ativo**.
+
+<img src="images/vita-ready.png" width="560" alt="Vita autorizado e com o segundo plano ativo">
+
+**O que esperar:**
+
+- O iPhone autorizado pode enviar, mover e apagar arquivos sempre que o Vita estiver acordado e no Wi-Fi. Em repouso, nada chega.
+- Se você abrir o app durante um envio, ele espera o trecho atual terminar antes de assumir.
+- Ao atualizar o VitaDrop, repita o passo 3 e reinicie.
+
+**Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, ligue o Vita segurando **L** para não carregar plugins e apague a linha.
+
 ## Botões do Vita
 
 | Botão | O que faz |
 | --- | --- |
-| ✕ | Aceita um pedido (pareamento, sessão, arquivo) ou abre uma pasta |
-| ○ | Recusa um pedido, volta uma pasta ou encerra a sessão |
+| ✕ | Aceita um pedido (pareamento, acesso, arquivo) ou abre uma pasta |
+| ○ | Recusa um pedido, volta uma pasta ou revoga o acesso do iPhone |
 | □ | Gera um novo QR ou move o último arquivo recebido |
 | L / R | Troca de cartão no menu de pastas |
 | START | Sai do app |
@@ -70,10 +95,12 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 
 | Sintoma | O que fazer |
 | --- | --- |
-| O iPhone não acha o Vita | Confirme que os dois estão na mesma rede e que o VitaDrop está aberto no Vita. Em *Ajustes › Privacidade › Rede Local*, deixe o VitaDrop ligado. |
-| "Nenhum Vita conectado" depois de trocar de rede | O endereço do Vita mudou. Toque em **Reconectar por QR** e escaneie de novo. |
+| O iPhone não acha o Vita | Confirme que os dois estão na mesma rede e que o VitaDrop está aberto no Vita (ou o plugin ativo e o Vita acordado). Em *Ajustes › Privacidade › Rede Local*, deixe o VitaDrop ligado. |
+| O endereço do Vita mudou | O iPhone procura o Vita sozinho pela rede. Se o cartão ficar em *Procurando na rede…*, toque em **Reconectar por QR**. |
 | O envio parou no meio | Reabra o VitaDrop no Vita e toque em **Retomar envio** no iPhone. Ele continua de onde parou. |
 | O Vita apagou a tela durante um envio longo | O VitaDrop impede a suspensão automática enquanto está aberto. Mantenha o app em primeiro plano. |
+| O plugin não recebe | Veja `ux0:data/VitaDrop/core.log` no VitaShell. *Memória insuficiente* quer dizer que ele se desativou; *sem iPhone pareado* pede o pareamento pelo app. |
+| "O acesso foi revogado" | Abra o VitaDrop no Vita, envie de novo e aperte ✕. |
 | Pouco espaço | O topo da tela do Vita mostra o espaço livre. O envio é recusado antes de começar se não couber. |
 
 ## Privacidade

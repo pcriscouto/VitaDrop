@@ -1,6 +1,9 @@
 #include "qrcodegen.h"
 #include "server.h"
 #include "domain/remote_path.h"
+#include "infrastructure/core_link.h"
+#include "infrastructure/mdns.h"
+#include <psp2/io/stat.h>
 #include <stdatomic.h>
 #include <inttypes.h>
 #include <psp2/ctrl.h>
@@ -366,16 +369,16 @@ static void draw_welcome(const Snapshot *v) {
     text(x, 182, MUTED, 0.85f, "Tudo pronto. Agora é só enviar pelo iPhone.");
     step(x, 236, 1, "Escolha arquivos no iPhone", NULL, false, -1);
     step(x, 290, 2, "Toque em Enviar ao Vita", NULL, false, -1);
-    step(x, 344, 3, "Autorize aqui apertando", "Uma vez por sessão; depois chega sozinho.", true, GLYPH_CROSS);
+    step(x, 344, 3, "Autorize aqui apertando", "Uma vez só; depois o iPhone fica autorizado.", true, GLYPH_CROSS);
   }
   draw_qr_panel(v);
 }
 
-static void draw_session(const Snapshot *v, uint64_t free_bytes) {
+static void draw_session(const Snapshot *v, uint64_t free_bytes, bool core) {
   int x = CARD_X + 40;
   check_badge(x + 34, 160, 30, GREEN);
   bold(x + 84, 156, TEXT, 1.5f, "Pronto para receber");
-  text(x + 84, 186, MUTED, 0.85f, "Sessão ativa. Os arquivos chegam sozinhos,");
+  text(x + 84, 186, MUTED, 0.85f, "iPhone autorizado. Os arquivos chegam sozinhos,");
   text(x + 84, 210, MUTED, 0.85f, "sem precisar apertar nada.");
   int y = 266, w = 800;
   glass(x - 12, y - 28, w + 24, 152, 18, RGBA8(255, 255, 255, 14));
@@ -388,10 +391,14 @@ static void draw_session(const Snapshot *v, uint64_t free_bytes) {
   size_text(free_bytes, amount, sizeof amount);
   snprintf(value, sizeof value, "%s livres", amount);
   info_row(x + 8, y + 88, w - 16, "Espaço no cartão", free_bytes ? value : "-", TEXT);
-  if (*v->message && strcmp(v->message, "Pronto para receber")) {
+  if (*v->message && strcmp(v->message, "Pronto para receber") && strcmp(v->message, "iPhone pareado")) {
     char line[200];
     fit(line, sizeof line, v->message, 0.8f, 780);
     text(x, 440, AQUA, 0.8f, line);
+  } else if (core) {
+    text(x, 440, AQUA, 0.8f, "Segundo plano ativo: pode fechar o app, o Vita continua recebendo.");
+  } else {
+    text(x, 440, MUTED, 0.8f, "Para receber com o app fechado, instale o vitadrop_core.suprx (veja o tutorial).");
   }
 }
 
@@ -479,10 +486,12 @@ static void draw_request(const Snapshot *v, uint64_t now) {
   } else {
     const char *body = v->phase == VD_PAIR_REQUEST
                            ? "Um iPhone acabou de escanear o código deste Vita."
-                           : "O iPhone poderá enviar e organizar arquivos";
+                           : "O iPhone poderá enviar, mover e apagar arquivos";
     text_center(cx, y + 164, MUTED, 0.88f, body);
-    if (v->phase == VD_SESSION_REQUEST)
-      text_center(cx, y + 188, MUTED, 0.88f, "até você fechar o VitaDrop ou encerrar a sessão.");
+    /* Consent must say how long it lasts: until revoked, not until quitting. */
+    text_center(cx, y + 188, MUTED, 0.88f,
+                v->phase == VD_SESSION_REQUEST ? "até você revogar o acesso com o botão círculo."
+                                               : "Ele poderá enviar, mover e apagar arquivos até você revogar.");
   }
   if (v->confirmation_expiry_ms) {
     uint64_t left = v->confirmation_expiry_ms > now ? v->confirmation_expiry_ms - now : 0;
@@ -567,8 +576,29 @@ int main(void) {
   uint64_t free_bytes = 0;
   Meter meter = {0}, check = {0};
   StartupDiagnostic diagnostic = {"Inicializando", "-", 0, 0};
+  Mdns *mdns = NULL;
+  /* The background core holds the port while the app is closed. Ask it to
+   * step aside and give it a moment to finish; without a core, go on. */
+  sceIoMkdir("ux0:data", 0777);
+  sceIoMkdir("ux0:data/VitaDrop", 0777);
+  core_link_claim("ux0:data/VitaDrop");
+  bool core = false, handed_over = false;
+  CoreLinkWait core_wait = {0};
+  uint64_t next_heartbeat = vd_now_ms() + CORE_LINK_HEARTBEAT_MS;
   while (!quit) {
-    if (!server && vd_now_ms() >= next_boot_attempt) {
+    if (vd_now_ms() >= next_heartbeat) {
+      next_heartbeat = vd_now_ms() + CORE_LINK_HEARTBEAT_MS;
+      core_link_claim("ux0:data/VitaDrop");
+      if (!core) core = core_link_yielded("ux0:data/VitaDrop");
+    }
+    if (!handed_over) {
+      /* Two servers on one folder could damage a transfer: wait for the core. */
+      handed_over = !core_link_must_wait("ux0:data/VitaDrop", &core_wait, vd_now_ms());
+      core = core_link_yielded("ux0:data/VitaDrop");
+      diagnostic = (StartupDiagnostic){core_wait.finishing ? "Terminando um envio em segundo plano"
+                                                           : "Assumindo a conexao", "-", 0, 0};
+    }
+    if (handed_over && !server && vd_now_ms() >= next_boot_attempt) {
       next_boot_attempt = vd_now_ms() + 1000;
       vd_error_reset();
       int result = vd_network_init();
@@ -580,9 +610,11 @@ int main(void) {
         if (result < 0 || !*ip || !strcmp(ip, "0.0.0.0"))
           diagnostic = (StartupDiagnostic){
               "Aguardando Wi-Fi", vd_last_operation(), result, vd_last_error()};
-        else
-          server = server_create("ux0:data/VitaDrop", "0.0.0.0", ip, 53481,
-                                 false, 0, &diagnostic);
+        else {
+          ServerOptions options = {.base = "ux0:data/VitaDrop", .bind_ip = "0.0.0.0",
+                                   .display_ip = ip, .port = 53481};
+          server = server_create(&options, &diagnostic);
+        }
       }
       if (server) {
         pthread_attr_t attr;
@@ -596,6 +628,10 @@ int main(void) {
                                            result, 0};
           server_destroy(server);
           server = NULL;
+        } else {
+          Snapshot started;
+          server_snapshot(server, &started);
+          mdns = mdns_start(started.fingerprint, started.port, MDNS_PORT, NULL);
         }
       }
     }
@@ -665,6 +701,8 @@ int main(void) {
         char current[16];
         if (vd_ip_address(current) == 0 && strcmp(current, "0.0.0.0") &&
             strcmp(current, view.ip) && server_idle(server) && !move_joinable && !folder_menu) {
+          mdns_stop(mdns);
+          mdns = NULL;
           server_stop(server);
           if (running)
             pthread_join(thread, NULL);
@@ -712,7 +750,7 @@ int main(void) {
     else if (transfer && view.phase == VD_RECEIVING) status = "Recebendo", dot = AQUA;
     else if (transfer && view.phase == VD_DONE) status = "Concluído", dot = GREEN;
     else if (transfer && view.phase == VD_ERROR) status = "Interrompido", dot = WARN;
-    else if (view.session_active) status = "Sessão ativa", dot = GREEN;
+    else if (view.session_active) status = "iPhone autorizado", dot = GREEN;
     else if (view.paired) status = "Aguardando o iPhone", dot = AQUA;
     else status = "Não conectado", dot = MUTED;
     draw_header(status, dot, request, free_bytes, server != NULL, now);
@@ -728,7 +766,7 @@ int main(void) {
     } else if (server) {
       if (moving) draw_moving(now);
       else if (transfer) draw_transfer(&view, &meter, &check, now);
-      else if (view.session_active) draw_session(&view, free_bytes);
+      else if (view.session_active) draw_session(&view, free_bytes, core);
       else draw_welcome(&view);
       if (request) {
         draw_request(&view, now);
@@ -737,7 +775,7 @@ int main(void) {
       } else if (!moving) {
         if (view.phase == VD_DONE) fx = chip(fx, fy, GLYPH_SQUARE, "Mover para pasta", true);
         else fx = chip(fx, fy, GLYPH_SQUARE, "Novo código QR", false);
-        if (view.session_active) chip(fx, fy, GLYPH_CIRCLE, "Encerrar sessão", false);
+        if (view.session_active) chip(fx, fy, GLYPH_CIRCLE, "Revogar acesso", false);
       }
     } else {
       draw_boot(&diagnostic, ip, now);
@@ -754,6 +792,7 @@ int main(void) {
       vd_sleep_ms(200);
   }
   if (move_joinable) pthread_join(move_thread, NULL);
+  mdns_stop(mdns);
   if (server) {
     server_stop(server);
     if (running)
@@ -765,6 +804,7 @@ int main(void) {
   if (font)
     vita2d_free_pgf(font);
   vita2d_fini();
+  core_link_release("ux0:data/VitaDrop"); /* the core takes the port back */
   sceKernelExitProcess(0);
   return 0;
 }

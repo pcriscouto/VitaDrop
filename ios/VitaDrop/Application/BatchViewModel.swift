@@ -56,7 +56,7 @@ final class BatchViewModel {
     func send(_ id: String) {
         guard !busy, let index = batches.firstIndex(where: { $0.id == id }) else { return }
         busy = true
-        message = "Autorize a sessão no Vita, se solicitado."
+        message = "Conectando… Se o Vita pedir, aperte X."
         task = Task {
             defer { busy = false }
             do {

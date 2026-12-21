@@ -32,6 +32,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: 'O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.'
         NSCameraUsageDescription: 'A câmera lê o QR de pareamento exibido pelo seu PS Vita.'
+        NSBonjourServices:
+          - _vitadrop._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UILaunchScreen: {}

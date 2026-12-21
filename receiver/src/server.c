@@ -30,7 +30,7 @@ struct Server {
   pthread_mutex_t lock, operations;
   Snapshot view;
   int listener, active_socket, decision;
-  bool stop, auto_confirm;
+  bool stop, auto_confirm, headless, listener_lost;
   uint16_t port;
   uint64_t pair_lifetime_ms;
   char fingerprint[65], secret[65], token[65];
@@ -253,9 +253,46 @@ static int token_journal(Server *s, const char *next) {
     result = 1;
   return result || vd_sync_dir(s->storage.base) < 0 ? -1 : 0;
 }
+/* Trust is the X pressed on the Vita, kept on the card so the iPhone is not
+ * asked again on every launch or by the background core. It is bound to the
+ * current token by its digest: a new pairing or a revocation ends it. */
+static void token_digest(const char *token, char out[65]) {
+  unsigned char digest[32];
+  if (!valid_hex(token, 64) ||
+      mbedtls_sha256((const unsigned char *)token, 64, digest, 0)) {
+    out[0] = 0;
+    return;
+  }
+  hex_encode(digest, 32, out);
+}
+static bool trust_load(Server *s) {
+  char file[VD_PATH_MAX], stored[65] = {0}, expected[65];
+  path(s, "trust.state", file);
+  token_digest(s->token, expected);
+  int n = load_bytes(file, (unsigned char *)stored, 64);
+  return n == 64 && *expected && equal_secret(stored, expected);
+}
+static int trust_save(Server *s, bool trusted) {
+  char file[VD_PATH_MAX], digest[65];
+  path(s, "trust.state", file);
+  if (vd_size(file) >= 0 && vd_remove(file) < 0)
+    return -1;
+  if (!trusted)
+    return vd_sync_dir(s->storage.base);
+  token_digest(s->token, digest);
+  if (!*digest || save_new(file, digest, 64) < 0)
+    return -1;
+  return vd_sync_dir(s->storage.base);
+}
+/* Called with s->lock held. */
+static void set_trust_locked(Server *s, bool trusted) {
+  if (trusted) session_authorize(&s->session);
+  else session_revoke(&s->session);
+  s->view.session_active = trusted;
+}
 int server_refresh_pair(Server *s) {
   pthread_mutex_lock(&s->lock);
-  int r = s->active_socket < 0 ? refresh_locked(s) : -1;
+  int r = s->active_socket < 0 && !s->headless ? refresh_locked(s) : -1;
   pthread_mutex_unlock(&s->lock);
   return r;
 }
@@ -265,6 +302,12 @@ bool server_idle(Server *s) {
   pthread_mutex_unlock(&s->lock);
   return idle;
 }
+bool server_listener_lost(Server *s) {
+  pthread_mutex_lock(&s->lock);
+  bool lost = s->listener_lost;
+  pthread_mutex_unlock(&s->lock);
+  return lost;
+}
 static void hash_progress(void *context, uint64_t done, uint64_t total, bool finished) {
   Server *s = context;
   pthread_mutex_lock(&s->lock);
@@ -273,10 +316,11 @@ static void hash_progress(void *context, uint64_t done, uint64_t total, bool fin
   s->view.verify_total = total;
   pthread_mutex_unlock(&s->lock);
 }
-Server *server_create(const char *base, const char *bind_ip,
-                      const char *display_ip, uint16_t port, bool auto_confirm,
-                      uint64_t test_pair_lifetime_ms,
-                      StartupDiagnostic *diagnostic) {
+Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
+  const char *base = o->base, *bind_ip = o->bind_ip, *display_ip = o->display_ip;
+  uint16_t port = o->port;
+  bool auto_confirm = o->auto_confirm;
+  uint64_t test_pair_lifetime_ms = o->test_pair_lifetime_ms;
   const char *stage = "Memoria";
   int result = -1;
   vd_error_reset();
@@ -290,6 +334,7 @@ Server *server_create(const char *base, const char *bind_ip,
   s->active_socket = -1;
   s->port = port;
   s->auto_confirm = auto_confirm;
+  s->headless = o->headless;
   s->pair_lifetime_ms = auto_confirm && test_pair_lifetime_ms
                             ? test_pair_lifetime_ms
                             : PAIR_LIFETIME_MS;
@@ -309,13 +354,17 @@ Server *server_create(const char *base, const char *bind_ip,
   if ((result = token_journal(s, NULL)) < 0)
     goto fail;
   s->view.paired = valid_hex(s->token, 64);
+  if (trust_load(s))
+    set_trust_locked(s, true);
+  s->view.headless = s->headless;
+  memcpy(s->view.fingerprint, s->fingerprint, sizeof s->fingerprint);
   snprintf(s->view.ip, sizeof s->view.ip, "%s", display_ip);
   s->view.phase = VD_READY;
   snprintf(s->view.message, sizeof s->view.message, "Pronto para receber");
   stage = "Servidor HTTPS";
   vd_error_reset();
   // Use the current Vita Wi-Fi address for the explicit-address fallback.
-  const char *listen_ip = auto_confirm ? bind_ip : display_ip;
+  const char *listen_ip = auto_confirm || s->headless ? bind_ip : display_ip;
   if ((s->listener = vd_listen(listen_ip, port, &s->port)) < 0) {
     result = s->listener;
     goto fail;
@@ -323,7 +372,7 @@ Server *server_create(const char *base, const char *bind_ip,
   s->view.port = s->port;
   storage_set_hash_observer(hash_progress, s);
   stage = "Geracao QR";
-  if ((result = refresh_locked(s)) < 0)
+  if (!s->headless && (result = refresh_locked(s)) < 0)
     goto fail;
   if (diagnostic)
     *diagnostic = (StartupDiagnostic){"Pronto", "-", 0, 0};
@@ -369,16 +418,22 @@ void server_decide(Server *s, bool yes) {
       s->decision == 0)
     s->decision = yes ? 1 : -1;
   else if (!yes && session_is_authorized(&s->session)) {
-    session_revoke(&s->session);
-    s->view.session_active = false;
+    set_trust_locked(s, false);
     // A request that already began may finish its current durable operation.
+    pthread_mutex_unlock(&s->lock);
+    if (trust_save(s, false) < 0)
+      phase(s, VD_ERROR, "Acesso revogado, mas nao foi possivel gravar no cartao", NULL);
+    return;
   }
   pthread_mutex_unlock(&s->lock);
 }
+#define CONFIRMATION_UNAVAILABLE 2
 static int confirmation(Server *s, Phase p, const char *msg,
                          const Transfer *t) {
   if (s->auto_confirm)
     return 1;
+  if (s->headless)
+    return CONFIRMATION_UNAVAILABLE;
   uint64_t until = vd_now_ms() + CONFIRMATION_LIFETIME_MS;
   pthread_mutex_lock(&s->lock);
   s->decision = 0;
@@ -483,8 +538,9 @@ static void result(Connection *c, int code, const Transfer *t) {
   }
 }
 static void reject_confirmation(Connection *c, int decision) {
-  response(c, 403, decision < 0 ? "{\"error\":\"confirmation_rejected\"}"
-                                : "{\"error\":\"confirmation_expired\"}");
+  response(c, 403, decision == CONFIRMATION_UNAVAILABLE ? "{\"error\":\"confirmation_unavailable\"}"
+                   : decision < 0 ? "{\"error\":\"confirmation_rejected\"}"
+                                  : "{\"error\":\"confirmation_expired\"}");
 }
 static bool copy_header(char *dst, size_t cap, const char *value) {
   if (*dst || strlen(value) >= cap || !*value)
@@ -568,6 +624,10 @@ static void handle_pair(Server *s, Connection *c, Request *r) {
     result(c, 400, NULL);
     return;
   }
+  if (s->headless) {
+    response(c, 403, "{\"error\":\"pair_in_app\"}");
+    return;
+  }
   pthread_mutex_lock(&s->lock);
   bool valid = vd_now_ms() < s->view.pair_expiry_ms &&
                !strncmp(r->auth, "Pair ", 5) &&
@@ -593,12 +653,17 @@ static void handle_pair(Server *s, Connection *c, Request *r) {
     result(c, 500, NULL);
     return;
   }
+  // The X just pressed is the trust: the new iPhone starts with access.
   pthread_mutex_lock(&s->lock);
-  session_revoke(&s->session);
-  s->view.session_active = false;
   strcpy(s->token, token);
   s->view.paired = true;
+  set_trust_locked(s, true);
   pthread_mutex_unlock(&s->lock);
+  if (trust_save(s, true) < 0) {
+    pthread_mutex_lock(&s->lock);
+    set_trust_locked(s, false);
+    pthread_mutex_unlock(&s->lock);
+  }
   char body[90];
   snprintf(body, sizeof body, "{\"token\":\"%s\"}", token);
   response(c, 200, body);
@@ -635,24 +700,33 @@ static void handle_session(Server *s, Connection *c, Request *r) {
         return;
       }
       pthread_mutex_lock(&s->lock);
-      session_authorize(&s->session);
-      s->view.session_active = true;
+      set_trust_locked(s, true);
       pthread_mutex_unlock(&s->lock);
+      if (trust_save(s, true) < 0) {
+        result(c, 500, NULL);
+        return;
+      }
     }
     response(c, 200, "{\"active\":true}");
     return;
   }
   if (!strcmp(r->method, "DELETE")) {
     pthread_mutex_lock(&s->lock);
-    session_revoke(&s->session);
-    s->view.session_active = false;
+    set_trust_locked(s, false);
     pthread_mutex_unlock(&s->lock);
+    if (trust_save(s, false) < 0) {
+      result(c, 500, NULL);
+      return;
+    }
     response(c, 200, "{\"active\":false}");
     return;
   }
   result(c, 400, NULL);
 }
+/* The background core lives inside SceShell's memory and uses smaller buffers. */
+#ifndef VD_PIPE_CHUNK
 #define VD_PIPE_CHUNK (1024u * 1024u)
+#endif
 /* Two buffers handed between the network thread and a writer thread. */
 typedef struct {
   StorageBlock *block;
@@ -796,7 +870,8 @@ static void handle(Server *s, Connection *c, Request *r) {
     return;
   }
   bool v2 = !strncmp(r->path, "/v2/", 4);
-  if (v2 && !session_active(s)) {
+  // The older v1 asked on screen per file; without a screen, trust decides.
+  if ((v2 || s->headless) && !session_active(s)) {
     response(c, 403, "{\"error\":\"session_required\"}");
     return;
   }
@@ -1024,6 +1099,7 @@ int server_move_last(Server *s, const char *id, const char *directory) {
   return code;
 }
 void server_run(Server *s) {
+  unsigned failures = 0;
   for (;;) {
     pthread_mutex_lock(&s->lock);
     bool stopping = s->stop;
@@ -1033,9 +1109,15 @@ void server_run(Server *s) {
       break;
     int fd = vd_accept(listener);
     if (fd < 0) {
-      vd_sleep_ms(20);
+      if (++failures == 50) {
+        pthread_mutex_lock(&s->lock);
+        s->listener_lost = true;
+        pthread_mutex_unlock(&s->lock);
+      }
+      vd_sleep_ms(failures < 50 ? 20 : 500);
       continue;
     }
+    failures = 0;
     pthread_mutex_lock(&s->lock);
     if (s->stop) {
       pthread_mutex_unlock(&s->lock);
@@ -1069,6 +1151,18 @@ void server_run(Server *s) {
     }
     pthread_mutex_unlock(&s->lock);
   }
+}
+bool server_stop_if_idle(Server *s) {
+  pthread_mutex_lock(&s->lock);
+  bool idle = s->active_socket < 0;
+  if (idle) {
+    s->stop = true;
+    int l = s->listener;
+    s->listener = -1;
+    vd_socket_close(l);
+  }
+  pthread_mutex_unlock(&s->lock);
+  return idle;
 }
 void server_stop(Server *s) {
   pthread_mutex_lock(&s->lock);

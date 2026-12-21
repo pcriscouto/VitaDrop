@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import json
 import os
+import random
 from pathlib import Path
 import select
 import socket
@@ -118,7 +119,9 @@ def test_session(directory):
         receiver.request("GET", "/v2/session", expected=403)
         receiver.pair()
         path = "/v2/transfers/" + "c" * 32
-        receiver.request("GET", path, expected=403)
+        # The X pressed to pair is the trust: no second confirmation is needed.
+        assert receiver.request("GET", "/v2/session")["active"]
+        receiver.request("GET", path, expected=404)
         assert receiver.request("POST", "/v2/session")["active"]
         folder = directory / "explorer" / "ux0" / "data"
         folder.mkdir(parents=True)
@@ -126,6 +129,9 @@ def test_session(directory):
             (folder / f"Folder{i:02}").mkdir()
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
+        # The receiver's own state is out of reach, even for a trusted iPhone.
+        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.log"):
+            receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})
         assert len(tail["entries"]) == 3 and not tail["more"]
@@ -231,11 +237,18 @@ def test_session(directory):
         assert receiver.request("POST", "/v2/session")["active"]
         receiver.stop()
         receiver.start()
+        # Trust survives a restart of the receiver.
+        assert receiver.request("GET", "/v2/session")["active"]
+        assert receiver.request("GET", path)["complete"]
+        # So does a revocation, until someone presses X again.
+        assert not receiver.request("DELETE", "/v2/session")["active"]
+        receiver.stop()
+        receiver.start()
         assert not receiver.request("GET", "/v2/session")["active"]
         receiver.request("GET", path, expected=403)
         assert receiver.request("POST", "/v2/session")["active"]
         assert receiver.request("GET", path)["complete"]
-        print("PASS host: v2 sessions, automatic delivery, revocation and restart", flush=True)
+        print("PASS host: persistent trust, automatic delivery, revocation and restart", flush=True)
     finally:
         receiver.stop()
 
@@ -439,6 +452,194 @@ def test_ios_ui(directory, simulator):
                     source.unlink()
 
 
+def mdns_query(port, names):
+    """Sends a legacy unicast DNS-SD query and returns the decoded records."""
+    import struct
+    def encode(name):
+        return b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0"
+    def decode(packet, at):
+        labels, jumped, end = [], False, None
+        while True:
+            n = packet[at]
+            if n & 0xC0 == 0xC0:
+                if not jumped:
+                    end = at + 2
+                at, jumped = ((n & 0x3F) << 8) | packet[at + 1], True
+                continue
+            at += 1
+            if not n:
+                break
+            labels.append(packet[at:at + n].decode())
+            at += n
+        return ".".join(labels), (end if jumped else at)
+    query = struct.pack(">HHHHHH", 0x1234, 0, len(names), 0, 0, 0)
+    for name, kind in names:
+        query += encode(name) + struct.pack(">HH", kind, 1)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.settimeout(3)
+        udp.sendto(query, ("127.0.0.1", port))
+        packet, _ = udp.recvfrom(1500)
+    ident, flags, questions, answers = struct.unpack(">HHHH", packet[:8])
+    assert ident == 0x1234 and flags & 0x8000 and questions == len(names)
+    at = 12
+    for _ in range(questions):
+        _, at = decode(packet, at)
+        at += 4
+    records = {}
+    for _ in range(answers):
+        name, at = decode(packet, at)
+        kind, klass, ttl, length = struct.unpack(">HHIH", packet[at:at + 10])
+        at += 10
+        data = packet[at:at + length]
+        assert ttl <= 10 and klass == 1, "legacy answers use short TTLs and no cache-flush"
+        if kind == 12:
+            value = decode(packet, at)[0]
+        elif kind == 33:
+            value = (struct.unpack(">H", data[4:6])[0], decode(packet, at + 6)[0])
+        elif kind == 16:
+            value, i = [], 0
+            while i < len(data):
+                value.append(data[i + 1:i + 1 + data[i]].decode())
+                i += 1 + data[i]
+        elif kind == 1:
+            value = socket.inet_ntoa(data)
+        records[(name, kind)] = value
+        at += length
+    return records
+
+
+def answers(port, service):
+    try:
+        return (service, 12) in mdns_query(port, [(service, 12)])
+    except (socket.timeout, AssertionError):
+        return False
+
+
+def wait_for(condition, timeout=10):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def port_open(port):
+    with socket.socket() as probe:
+        probe.settimeout(0.3)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def test_core(directory):
+    # Pair in the app first: the core never pairs, it relies on that X.
+    app = Receiver(directory, available_port())
+    app.start()
+    try:
+        app.pair()
+        fingerprint, token, port = app.fields["fp"], app.token, app.port
+    finally:
+        app.stop()
+    mdns_port = available_port()
+    log = (directory / "core.log").open("ab")
+    core = subprocess.Popen([str(ROOT / "build/host/vitadrop-host"), "--data", str(directory),
+                             "--port", str(port), "--mdns-port", str(mdns_port), "--core"],
+                            stdout=subprocess.PIPE, stderr=log, text=True)
+    try:
+        assert core.stdout.readline().startswith("CORE ")
+        assert wait_for(lambda: port_open(port)), "core did not start serving"
+        client = Receiver(directory, port)
+        client.fields, client.token = {"fp": fingerprint}, token
+        # The paired iPhone is served at once, with no session confirmation.
+        assert client.request("GET", "/v2/session")["active"]
+        client.request("GET", "/v2/transfers/" + "e" * 32, expected=404)
+        data = b"sent while the app is closed"
+        path = "/v2/transfers/" + "e" * 32
+        client.request("PUT", path, headers=metadata("background.txt", data))
+        client.request("PUT", path + "/data", headers={"X-Offset": "0"}, body=data)
+        assert client.request("POST", path + "/finish")["complete"]
+        # It cannot pair and cannot ask for X: there is no one to press it.
+        assert client.request("POST", "/v1/pair", expected=403, auth="Pair " + "0" * 64) == {"error": "pair_in_app"}
+        assert not client.request("DELETE", "/v2/session")["active"]
+        # A revoked iPhone cannot fall back to the older protocol either.
+        assert client.request("GET", "/v1/transfers/" + "e" * 32, expected=403) == {"error": "session_required"}
+        assert client.request("DELETE", "/v1/transfers/" + "e" * 32, expected=403) == {"error": "session_required"}
+        assert client.request("POST", "/v2/session", expected=403) == {"error": "confirmation_unavailable"}
+        # Bonjour: found by type, identified by fingerprint, resolved to the port.
+        service = "_vitadrop._tcp.local"
+        records = mdns_query(mdns_port, [(service, 12)])
+        instance = records[(service, 12)]
+        assert instance.startswith("PS Vita (") and instance.endswith("._vitadrop._tcp.local")
+        assert f"fp={fingerprint}" in records[(instance, 16)]
+        assert f"at=127.0.0.1:{port}" in records[(instance, 16)]
+        # Anyone on the network can send garbage to this port.
+        noise = random.Random(7)
+        valid = b"\0\1\0\0\0\1\0\0\0\0\0\0\x09_vitadrop\x04_tcp\x05local\0\0\x0c\0\1"
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            for i in range(3000):
+                packet = bytearray(valid + noise.randbytes(noise.randrange(40)) if i % 2 else noise.randbytes(noise.randrange(1500)))
+                for _ in range(noise.randrange(6)):
+                    if packet:
+                        packet[noise.randrange(len(packet))] = noise.choice((0, 0x3F, 0xC0, 0xFF, noise.randrange(256)))
+                udp.sendto(bytes(packet), ("127.0.0.1", mdns_port))
+                if i % 50 == 0:
+                    time.sleep(0.005)
+        assert wait_for(lambda: answers(mdns_port, service)), "Bonjour stopped answering after malformed packets"
+        srv_port, host = records[(instance, 33)]
+        assert srv_port == port and records[(host, 1)] == "127.0.0.1"
+        assert mdns_query(mdns_port, [(host, 1)])[(host, 1)] == "127.0.0.1"
+        # The app opens: the core finishes, closes its port and says so.
+        pause, yielded = directory / "core.pause", directory / "core.yielded"
+        pause.write_text("1")
+        assert wait_for(lambda: yielded.exists() and not port_open(port)), "core did not yield"
+        # A heartbeat that stops (an app crash) gives the port back on its own.
+        assert wait_for(lambda: port_open(port), timeout=30), "core did not recover from a stale app"
+        assert not yielded.exists()
+        # A clean exit of the app gives it back as well.
+        pause.write_text("2")
+        assert wait_for(lambda: yielded.exists() and not port_open(port))
+        # Trust granted again in the app is what the core finds on its return.
+        app.start()
+        app.request("POST", "/v2/session")
+        app.stop()
+        pause.unlink()
+        assert wait_for(lambda: port_open(port) and not yielded.exists())
+        assert client.request("GET", "/v2/session")["active"]
+        # The app opens during an upload: the core says it is busy, keeps the
+        # port until the block is safe, and only then steps aside.
+        big = bytes(range(256)) * 8192
+        path = "/v2/transfers/" + "f" * 32
+        client.request("PUT", path, headers=metadata("handover.bin", big))
+        connection = client.connect()
+        connection.putrequest("PUT", path + "/data")
+        for key, value in {"Authorization": f"Bearer {token}", "X-Offset": "0", "Content-Length": str(len(big))}.items():
+            connection.putheader(key, value)
+        connection.endheaders()
+        connection.send(big[:len(big) // 2])
+        busy = directory / "core.busy"
+        for beat in range(3, 7):
+            pause.write_text(str(beat))
+            assert wait_for(busy.exists, 3), "core did not report the request in flight"
+            assert not yielded.exists(), "core yielded in the middle of a block"
+            connection.send(big[len(big) // 2 + (beat - 3) * len(big) // 8:len(big) // 2 + (beat - 2) * len(big) // 8])
+            time.sleep(0.6)
+        reply = connection.getresponse()
+        assert reply.status == 200 and json.loads(reply.read())["offset"] == len(big)
+        connection.close()
+        assert wait_for(lambda: yielded.exists() and not busy.exists() and not port_open(port))
+        app.start()
+        assert app.request("POST", path + "/finish")["complete"], "the app could not finish the core's upload"
+        app.stop()
+        print("PASS host: background core serves, yields to the app and answers Bonjour", flush=True)
+    finally:
+        core.terminate()
+        core.wait(timeout=10)
+        core.stdout.close()
+        log.close()
+        bad = (directory / "core.log").read_text(errors="replace")
+        if "AddressSanitizer" in bad or "runtime error:" in bad:
+            raise AssertionError(f"Core sanitizer detected an error: {bad[-3000:]}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--simulator", help="iOS simulator UUID, omit for host-only testing")
@@ -461,6 +662,8 @@ def main():
         test_host(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-session-", dir=ROOT / "build") as temporary:
         test_session(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-core-", dir=ROOT / "build") as temporary:
+        test_core(Path(temporary))
     if args.simulator:
         with tempfile.TemporaryDirectory(prefix="vitadrop-ios-", dir=ROOT / "build") as temporary:
             test_ios(Path(temporary), args.simulator, args.size)

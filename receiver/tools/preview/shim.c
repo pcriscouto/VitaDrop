@@ -39,9 +39,17 @@ struct VDDirectory { int i; };
 VDDirectory *vd_directory_open(const char *p){ return calloc(1,sizeof(VDDirectory)); }
 int vd_directory_next(VDDirectory *d, VDDirEntry *e){ const char *n[]={"VitaDrop","retroarch","Jogos","Emuladores","Backups","savedata"}; if(d->i>=6) return 0; strcpy(e->name,n[d->i++]); e->directory=1; e->size=0; return 1; }
 void vd_directory_close(VDDirectory *d){ free(d); }
+/* core link and Bonjour: the "ready" scene shows the background core as active */
+#include "infrastructure/core_link.h"
+#include "infrastructure/mdns.h"
+void core_link_claim(const char *b){} void core_link_release(const char *b){}
+bool core_link_yielded(const char *b){ return is("ready"); }
+bool core_link_must_wait(const char *b,CoreLinkWait *w,uint64_t n){ return false; }
+Mdns *mdns_start(const char f[65],uint16_t p,uint16_t m,const char *i){ return NULL; } void mdns_stop(Mdns *m){}
+int sceIoMkdir(const char *p,int m){ return 0; }
 /* server */
 static int dummy;
-Server *server_create(const char *b,const char *bi,const char *di,uint16_t p,bool a,uint64_t t,StartupDiagnostic *d){
+Server *server_create(const ServerOptions *o,StartupDiagnostic *d){
   if (is("boot")) return NULL; return (Server*)&dummy; }
 void server_run(Server *s){} void server_stop(Server *s){} void server_destroy(Server *s){}
 void server_decide(Server *s,bool a){} int server_refresh_pair(Server *s){return 0;} bool server_idle(Server *s){return true;}

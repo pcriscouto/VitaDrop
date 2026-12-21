@@ -4,6 +4,7 @@ import VisionKit
 
 struct ContentView: View {
     let store: TransferStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingImporter = false
     @State private var showingPairing = false
     @State private var showingDiscard = false
@@ -31,7 +32,7 @@ struct ContentView: View {
                     Hero(device: store.device)
                     VStack(spacing: 16) {
                         if store.device == nil {
-                            ConnectionCard(device: nil, busy: store.isBusy) { showingPairing = true } forget: {}
+                            ConnectionCard(device: nil, nearby: false, busy: store.isBusy) { showingPairing = true } forget: {}
                         }
                         transferCard
                         StatusLine(message: store.message, busy: store.isBusy)
@@ -40,7 +41,7 @@ struct ContentView: View {
                                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if store.device != nil {
-                            ConnectionCard(device: store.device, busy: store.isBusy) { showingPairing = true } forget: { showingForget = true }
+                            ConnectionCard(device: store.device, nearby: store.vitaNearby, busy: store.isBusy) { showingPairing = true } forget: { showingForget = true }
                         }
                     }
                     .padding(.horizontal, 20)
@@ -56,6 +57,8 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
             .tint(Vita.aqua)
+            // iOS ends local browsing in the background; look again on return.
+            .onChange(of: scenePhase) { old, new in if new == .active, old != .active { store.startLocating() } }
             .sensoryFeedback(.success, trigger: store.record?.complete == true)
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.data, .item]) { result in
                 switch result { case .success(let url): store.select(url); case .failure(let error): store.message = error.localizedDescription }
@@ -330,6 +333,7 @@ private struct StatusLine: View {
 
 private struct ConnectionCard: View {
     let device: PairedDevice?
+    let nearby: Bool
     let busy: Bool
     let pair: () -> Void
     let forget: () -> Void
@@ -343,6 +347,13 @@ private struct ConnectionCard: View {
                     Text(device == nil ? "Conectar PS Vita" : "PS Vita pareado").font(.headline).foregroundStyle(Vita.ink)
                     Text(device.map { "\($0.host):\(String($0.port))" } ?? "Abra o VitaDrop no console")
                         .font(.subheadline.monospacedDigit()).foregroundStyle(Vita.muted)
+                    if device != nil {
+                        Label(nearby ? "Encontrado na rede" : "Procurando na rede…",
+                              systemImage: nearby ? "dot.radiowaves.left.and.right" : "magnifyingglass")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(nearby ? Vita.aqua : Vita.muted)
+                            .accessibilityIdentifier("vitadrop.nearby")
+                    }
                 }
                 Spacer(minLength: 0)
                 if device != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(Vita.aqua).accessibilityLabel("Pareado") }

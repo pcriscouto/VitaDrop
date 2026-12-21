@@ -34,7 +34,9 @@ bool remote_path_valid(const char *path, bool write) {
         const char *child = end + 1;
         const char *slash = strchr(child, '/');
         size_t length = slash ? (size_t)(slash-child) : strlen(child);
-        const char *blocked[] = {"state", "identity.bin", "identity.new", "client.tokens", "storage-probe.txt"};
+        const char *blocked[] = {"state", "identity.bin", "identity.new", "client.tokens", "storage-probe.txt",
+                                 "trust.state", "core.pause", "core.busy", "core.yielded",
+                                 "core.installed", "core.log"};
         for (unsigned i = 0; i < sizeof blocked / sizeof *blocked; i++)
           if (strlen(blocked[i]) == length && !strncasecmp(child, blocked[i], length))
             return false;
