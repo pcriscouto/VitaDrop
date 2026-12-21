@@ -5,6 +5,12 @@ enum TransferError: LocalizedError {
     case remote(Int)
     case denied(String)
     case invalidHTTPReply(String)
+    /// The Vita is off, asleep or on another network: worth waiting for.
+    static func isUnreachable(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost,
+                .timedOut, .secureConnectionFailed].contains(code)
+    }
     var errorDescription: String? {
         switch self {
         case .invalidPairing: return "Código de pareamento inválido. Escaneie o QR exibido pelo Vita."
@@ -34,7 +40,7 @@ enum TransferError: LocalizedError {
             case 409: return "Estado da transferência incompatível. Tente retomar."
             case 413: return "O bloco enviado excedeu o limite permitido."
             case 422: return "O Vita detectou um arquivo corrompido. Descarte o parcial e tente novamente."
-            case 507: return "Espaço insuficiente no Vita."
+            case 507: return "Espaço insuficiente no Vita. Se houver itens na lixeira, esvazie-a em Explorar."
             default: return "Falha do Vita (HTTP \(code)). Tente retomar."
             }
         }

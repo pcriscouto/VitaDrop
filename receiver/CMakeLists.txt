@@ -7,7 +7,7 @@ option(VD_VITA "Build for PS Vita" OFF)
 option(VD_SANITIZE "Enable host sanitizers" OFF)
 set(VD_CORE_SOURCES src/platform.c src/storage.c src/server.c src/domain/session.c
     src/domain/remote_path.c src/domain/file_name.c src/domain/mdns_packet.c
-    src/infrastructure/explorer.c src/infrastructure/mdns.c src/infrastructure/core_link.c)
+    src/infrastructure/explorer.c src/infrastructure/trash.c src/infrastructure/mdns.c src/infrastructure/core_link.c)
 if(VD_VITA)
     include("$ENV{VITASDK}/share/vita.cmake")
     set(MBED "${DEPS_DIR}/mbedtls-vita")
@@ -20,7 +20,7 @@ if(VD_VITA)
 
     # VitaDrop Core: a SceShell user plugin with no screen and smaller buffers.
     add_executable(vitadrop_core src/main_core.c src/core_supervisor.c ${VD_CORE_SOURCES})
-    target_compile_definitions(vitadrop_core PRIVATE VD_PIPE_CHUNK=262144u VD_NET_SHARED)
+    target_compile_definitions(vitadrop_core PRIVATE VD_PIPE_CHUNK=262144u VD_HASH_CHUNK=262144u VD_NET_SHARED)
     target_link_options(vitadrop_core PRIVATE -nostartfiles)
     target_link_libraries(vitadrop_core PRIVATE SceSysmodule_stub SceAppMgr_stub SceNet_stub SceNetCtl_stub SceIofilemgr_stub SceLibKernel_stub SceKernelThreadMgr_stub SceProcessmgr_stub SceSysmem_stub ScePower_stub pthread m)
     vita_create_self(vitadrop_core.suprx vitadrop_core CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/core_exports.yml")

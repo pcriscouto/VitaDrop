@@ -126,6 +126,7 @@ int vd_move_new(const char *a, const char *b) {
     return -1;
   return tracked("sceIoRename", sceIoRename(a, b));
 }
+int vd_rename_new(const char *a, const char *b) { return vd_move_new(a, b); }
 int vd_free_space(const char *p, uint64_t *bytes) {
   char volume[8] = "ux0:";
   const char *colon = strchr(p, ':');
@@ -460,6 +461,11 @@ int vd_move_new(const char *a, const char *b) {
   if (link(a, b) < 0)
     return -1;
   return unlink(a);
+}
+int vd_rename_new(const char *a, const char *b) {
+  if (vd_file_type(b) != 0)
+    return -1;
+  return rename(a, b);
 }
 int vd_free_space(const char *p, uint64_t *bytes) {
   struct statvfs s;

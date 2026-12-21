@@ -22,6 +22,8 @@ int vd_mkdir(const char *path);
 int vd_remove(const char *path);
 int vd_rmdir(const char *path);
 int vd_move_new(const char *source, const char *destination);
+/* Same volume, files or folders, never over something that exists. */
+int vd_rename_new(const char *source, const char *destination);
 int vd_free_space(const char *path, uint64_t *bytes);
 int vd_random(void *buffer, size_t size);
 uint64_t vd_now_ms(void);

@@ -1,6 +1,7 @@
 #include "server.h"
 #include "domain/session.h"
 #include "infrastructure/explorer.h"
+#include "infrastructure/trash.h"
 #include <inttypes.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/ecp.h>
@@ -15,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #define HEADER_MAX 8192
 #define PAIR_LIFETIME_MS 300000
@@ -856,6 +858,42 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
         code == 200 ? "Recebendo arquivo" : "Falha ao salvar progresso", t);
   result(c, code, t);
 }
+/* GET lists, POST trashes X-Remote-Path under X-Operation-ID, DELETE empties;
+ * POST and DELETE on /v2/trash/<id> restore and remove one item. */
+static void handle_trash(Server *s, Connection *c, Request *r) {
+  const char *id = r->path + strlen("/v2/trash");
+  uint64_t now = (uint64_t)time(NULL), skip = 0;
+  int code = 400;
+  c->deadline = vd_now_ms() + 120000;
+  if (r->length || (*id && (*id != '/' || !valid_hex(id + 1, 32)))) {
+    result(c, 400, NULL);
+    return;
+  }
+  if (*id) {
+    if (!strcmp(r->method, "POST")) code = trash_restore(&s->storage, id + 1);
+    else if (!strcmp(r->method, "DELETE")) code = trash_remove(&s->storage, id + 1);
+  } else if (!strcmp(r->method, "GET")) {
+    char body[8192];
+    if (!*r->offset || (parse_u64(r->offset, &skip) && skip < 1000000)) {
+      if (!skip) trash_purge(&s->storage, now);
+      code = trash_list(&s->storage, (unsigned)skip, now, body, sizeof body);
+    }
+    if (code == 200) {
+      response(c, 200, body);
+      return;
+    }
+  } else if (!strcmp(r->method, "DELETE")) code = trash_empty(&s->storage);
+  else if (!strcmp(r->method, "POST")) {
+    char remote[VD_PATH_MAX];
+    int n = hex_decode(r->remote_path, (unsigned char *)remote, sizeof remote - 1);
+    if (n > 0 && !memchr(remote, 0, n)) {
+      remote[n] = 0;
+      code = trash_put(&s->storage, r->operation_id, remote, now);
+    }
+  }
+  if (code == 200) response(c, 200, "{\"complete\":true}");
+  else result(c, code, NULL);
+}
 static void handle(Server *s, Connection *c, Request *r) {
   if (!strcmp(r->path, "/v1/pair")) {
     handle_pair(s, c, r);
@@ -873,6 +911,10 @@ static void handle(Server *s, Connection *c, Request *r) {
   // The older v1 asked on screen per file; without a screen, trust decides.
   if ((v2 || s->headless) && !session_active(s)) {
     response(c, 403, "{\"error\":\"session_required\"}");
+    return;
+  }
+  if (!strcmp(r->path, "/v2/trash") || !strncmp(r->path, "/v2/trash/", 10)) {
+    handle_trash(s, c, r);
     return;
   }
   if (!strcmp(r->path, "/v2/directories")) {
@@ -1100,6 +1142,10 @@ int server_move_last(Server *s, const char *id, const char *directory) {
 }
 void server_run(Server *s) {
   unsigned failures = 0;
+  // On the server's own thread: expired folders can take a while.
+  pthread_mutex_lock(&s->operations);
+  trash_purge(&s->storage, (uint64_t)time(NULL));
+  pthread_mutex_unlock(&s->operations);
   for (;;) {
     pthread_mutex_lock(&s->lock);
     bool stopping = s->stop;

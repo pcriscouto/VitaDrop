@@ -9,7 +9,7 @@ import Network
 final class VitaLocator {
     static let serviceType = "_vitadrop._tcp"
 
-    struct Sighting: Equatable, Sendable {
+    struct Sighting: Hashable, Sendable {
         let host: String
         let port: Int
     }

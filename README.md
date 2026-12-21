@@ -39,7 +39,8 @@ Ele serve para mandar ao seu Vita os seus próprios pacotes homebrew, saves, mú
 - **Acha o Vita sozinho:** o iPhone reconhece o console na rede mesmo que o endereço mude.
 - **Recebe com o app fechado (experimental):** um plugin opcional atende em segundo plano. Ainda não testado num console real; veja o [tutorial](docs/TUTORIAL.md#6-receba-com-o-app-fechado-experimental).
 - **Conexão cifrada (TLS)**, com o certificado do console fixado pelo QR. Os dados não saem da sua rede.
-- **Retomada automática:** se o Wi-Fi cair, o envio continua de onde parou.
+- **Fila e retomada:** com o Vita desligado, o envio espera na fila; se o Wi-Fi cair, continua de onde parou.
+- **Lixeira de 7 dias:** o que você exclui pelo iPhone pode ser restaurado.
 - **Integridade garantida:** cada arquivo é conferido com SHA-256 antes de ser dado como entregue.
 - **Destino à sua escolha:** `ux0:`, `uma0:` (cartão SD2Vita) e as pastas que você quiser, além de mover, localizar e organizar arquivos remotamente.
 - **Interface clara nos dois aparelhos:** o Vita mostra o estado no topo e avisa quando é hora de apertar ✕.

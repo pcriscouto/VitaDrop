@@ -69,6 +69,30 @@ struct TransferClient: Sendable {
         }
     }
 
+    /// True when the console at this address holds the paired certificate. The
+    /// token is sent only after the pin matches; any HTTP reply proves it.
+    func provesIdentity() async throws -> Bool {
+        do { _ = try await request("GET", path: "/v2/session") }
+        catch is TransferError { return true }
+        return true
+    }
+
+    func trash() async throws -> [TrashItem] {
+        var items: [TrashItem] = [], offset = 0
+        while true {
+            let page = try JSONDecoder().decode(TrashPage.self, from: await request("GET", path: "/v2/trash", headers: ["X-Offset": String(offset)]))
+            items += page.entries
+            guard page.more, page.next > offset else { return items.sorted { $0.days > $1.days } }
+            offset = page.next
+        }
+    }
+    func moveToTrash(_ path: String, id: String) async throws {
+        _ = try await request("POST", path: "/v2/trash", headers: ["X-Remote-Path": path.utf8.hexString, "X-Operation-ID": id])
+    }
+    func restoreTrashed(_ id: String) async throws { _ = try await request("POST", path: "/v2/trash/" + id) }
+    func removeTrashed(_ id: String) async throws { _ = try await request("DELETE", path: "/v2/trash/" + id) }
+    func emptyTrash() async throws { _ = try await request("DELETE", path: "/v2/trash") }
+
     func endSession() async throws {
         _ = try await request("DELETE", path: "/v2/session")
     }
@@ -100,7 +124,8 @@ struct TransferClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let verifiesDisk = path.hasSuffix("/finish") || path == "/v2/file" ||
             path == "/v2/mutations" || (!path.hasSuffix("/data") && path.contains("/transfers/"))
-        let timeout: TimeInterval = verifiesDisk ? 2400 : 125
+        // Asking whether a console is there must not take minutes.
+        let timeout: TimeInterval = verifiesDisk ? 2400 : method == "GET" && path == "/v2/session" ? 10 : 125
         request.timeoutInterval = timeout
         request.setValue(authorization ?? "Bearer \(device.token)", forHTTPHeaderField: "Authorization")
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
@@ -281,7 +306,7 @@ struct TransferClient: Sendable {
             do {
                 let active = try await authorizedClient()
                 return try await active.send(record, file: file, progress: progress)
-            } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .timedOut].contains(error.code) {
+            } catch let error as URLError where TransferError.isUnreachable(error) {
                 guard attempt < 6 else { throw error }
                 attempt += 1
                 try await Task.sleep(for: .seconds(min(10, 1 << attempt)))

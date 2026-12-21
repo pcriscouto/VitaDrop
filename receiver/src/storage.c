@@ -191,7 +191,9 @@ void storage_set_hash_observer(StorageHashObserver observer, void *context) {
   hash_observer = observer;
   hash_context = context;
 }
+#ifndef VD_HASH_CHUNK
 #define VD_HASH_CHUNK (1024u * 1024u)
+#endif
 #define VD_HASH_REPORT (32ull * 1024u * 1024u)
 /* The memory card and the CPU work at the same time: one thread reads the next
  * megabyte while the caller hashes the previous one. */

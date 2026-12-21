@@ -130,7 +130,7 @@ def test_session(directory):
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
         # The receiver's own state is out of reach, even for a trusted iPhone.
-        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.log"):
+        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.log", "trash"):
             receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})
@@ -452,6 +452,89 @@ def test_ios_ui(directory, simulator):
                     source.unlink()
 
 
+def test_trash(directory):
+    receiver = Receiver(directory, 0)
+    receiver.start()
+    try:
+        receiver.pair()
+        root = directory / "explorer" / "ux0"
+        games = root / "data" / "Jogos" / "Aventura"
+        (games / "deep" / "er").mkdir(parents=True)
+        (games / "a.bin").write_bytes(b"a" * 1000)
+        (games / "deep" / "er" / "b.bin").write_bytes(b"b")
+        (root / "data" / "nota.txt").write_bytes(b"nota")
+        encoded = lambda path: path.encode().hex()
+        def put(path, ident, expected=200):
+            return receiver.request("POST", "/v2/trash", headers={"X-Remote-Path": encoded(path), "X-Operation-ID": ident}, expected=expected)
+        def listed(target=receiver):
+            items, skip = [], 0
+            while True:
+                page = target.request("GET", "/v2/trash", headers={"X-Offset": str(skip)})
+                items += page["entries"]
+                if not page["more"]:
+                    return {bytes.fromhex(i["pathHex"]).decode(): i for i in items}
+                skip = page["next"]
+        ident = lambda n: f"{n:032x}"
+        assert listed() == {}
+        # A file, retried after a lost reply, then restored to the same place.
+        put("ux0:/data/nota.txt", ident(1))
+        put("ux0:/data/nota.txt", ident(1))
+        assert not (root / "data" / "nota.txt").exists()
+        item = listed()["ux0:/data/nota.txt"]
+        assert item["size"] == 4 and item["days"] == 7 and not item["directory"]
+        put("ux0:/data/other.txt", ident(1), expected=409)
+        receiver.request("POST", "/v2/trash/" + ident(1))
+        assert (root / "data" / "nota.txt").read_bytes() == b"nota" and listed() == {}
+        receiver.request("POST", "/v2/trash/" + ident(1), expected=404)
+        # A whole folder moves at once and comes back even if its parent is gone.
+        put("ux0:/data/Jogos/Aventura", ident(2))
+        (root / "data" / "Jogos").rmdir()
+        receiver.stop(); receiver.start()
+        assert listed()["ux0:/data/Jogos/Aventura"]["directory"]
+        receiver.request("POST", "/v2/trash/" + ident(2))
+        assert (games / "deep" / "er" / "b.bin").read_bytes() == b"b"
+        # Never over something that took its place.
+        put("ux0:/data/nota.txt", ident(3))
+        (root / "data" / "nota.txt").write_bytes(b"nova")
+        receiver.request("POST", "/v2/trash/" + ident(3), expected=409)
+        assert (root / "data" / "nota.txt").read_bytes() == b"nova"
+        # Roots, the receiver's own folders and the trash itself are off limits.
+        (root / "app").mkdir()
+        (root / "data" / "VitaDrop" / "received").mkdir()
+        for path in ("ux0:/data", "ux0:/app", "ux0:/data/VitaDrop", "ux0:/data/VitaDrop/received", "ux0:/data/VitaDrop/trash", "ux0:/data/VitaDrop/state", "ux0:"):
+            put(path, ident(4), expected=403)
+        put("ux0:/data/nada", ident(4), expected=404)
+        put("ux0:/data/nota.txt", "zz", expected=400)
+        # Pages, one removal for good, then everything.
+        for i in range(20):
+            (root / "data" / f"t{i}.bin").write_bytes(b"x")
+            put(f"ux0:/data/t{i}.bin", ident(100 + i))
+        assert len(listed()) == 21
+        receiver.request("DELETE", "/v2/trash/" + ident(100))
+        assert len(listed()) == 20
+        put("ux0:/data/Jogos/Aventura", ident(5))
+        # Emptying stays inside the trash.
+        outside = {p: p.read_bytes() for p in directory.rglob("*") if p.is_file() and "trash" not in str(p.relative_to(directory)) and p.suffix != ".log"}
+        receiver.request("DELETE", "/v2/trash")
+        assert all(p.read_bytes() == data for p, data in outside.items()) and outside
+        assert listed() == {} and not list((root / "data" / "VitaDrop" / "trash").iterdir())
+        # Seven days: age the notes on disk, as the clock would.
+        now = int(time.time())
+        for n, age in ((6, 8), (7, 5), (8, None)):
+            (root / "data" / f"e{n}.bin").write_bytes(b"x")
+            put(f"ux0:/data/e{n}.bin", ident(n))
+            stamp = 0 if age is None else now - age * 86400
+            (directory / "state" / ("trash-" + ident(n))).write_text(f"VDT1\n{stamp}\nux0:/data/e{n}.bin\n")
+        receiver.stop(); receiver.start()
+        left = listed()
+        # The one with no valid date starts its seven days now.
+        assert {k: v["days"] for k, v in left.items()} == {"ux0:/data/e7.bin": 2, "ux0:/data/e8.bin": 7}
+        assert not (root / "data" / "VitaDrop" / "trash" / ident(6)).exists()
+        print("PASS host: trash moves, restores, protects, pages and expires", flush=True)
+    finally:
+        receiver.stop()
+
+
 def mdns_query(port, names):
     """Sends a legacy unicast DNS-SD query and returns the decoded records."""
     import struct
@@ -662,6 +745,8 @@ def main():
         test_host(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-session-", dir=ROOT / "build") as temporary:
         test_session(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-trash-", dir=ROOT / "build") as temporary:
+        test_trash(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-core-", dir=ROOT / "build") as temporary:
         test_core(Path(temporary))
     if args.simulator:

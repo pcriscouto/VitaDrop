@@ -17,6 +17,7 @@
 		51F8DF524EDBB59E08D251B9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 81977DFEE876EAB9FABEEEB3 /* Assets.xcassets */; };
 		55343549D604ED985AE202A5 /* IntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B5B0ECF78E3216076884543 /* IntegrationTests.swift */; };
 		5B238793CCF5DEE62D86AB8B /* TransferBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A0B2F96154F5CDAE4C0C1BC /* TransferBatch.swift */; };
+		5C5894FA0E4F04F63F091CAE /* TrashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C8AA14302194BFC7C1309E /* TrashView.swift */; };
 		7004D0BD31F5C1FE2DC5FE58 /* BatchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962A2CE00A97569E62778A23 /* BatchViewModel.swift */; };
 		77A9EE146B8A0C6F29A7FF95 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E353C6583ED5D0214449B5F /* ContentView.swift */; };
 		8F652D5FBB4C5417F9DB29F9 /* LocalFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */; };
@@ -63,6 +64,7 @@
 		342DBECC6CC31E2D5EC0A742 /* HardwareTransferUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareTransferUITests.swift; sourceTree = "<group>"; };
 		3741ADAD128D166B2406CB11 /* DeviceKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKeychain.swift; sourceTree = "<group>"; };
 		4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalFileImporter.swift; sourceTree = "<group>"; };
+		47C8AA14302194BFC7C1309E /* TrashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashView.swift; sourceTree = "<group>"; };
 		48DD0E53F849BC678DF5C709 /* TransferStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferStore.swift; sourceTree = "<group>"; };
 		4A0B2F96154F5CDAE4C0C1BC /* TransferBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferBatch.swift; sourceTree = "<group>"; };
 		4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDirectory.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				233A17D4F9CB2F74323A19A3 /* QRScanner.swift */,
 				E0BC158438F7D2E5371A2015 /* RemoteFileActions.swift */,
 				48DD0E53F849BC678DF5C709 /* TransferStore.swift */,
+				47C8AA14302194BFC7C1309E /* TrashView.swift */,
 				DA39B42788E0E9FCA832A66C /* DesignSystem */,
 			);
 			path = Presentation;
@@ -353,6 +356,7 @@
 				0E9C7E9757076F777381D4C0 /* TransferError.swift in Sources */,
 				D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */,
 				DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */,
+				5C5894FA0E4F04F63F091CAE /* TrashView.swift in Sources */,
 				90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */,
 				A7853D77B7B3D6D458492C4F /* VitaLocator.swift in Sources */,
 			);

@@ -12,7 +12,7 @@ final class TransferStore {
     private var timingOffset: UInt64 = 0
     var message = "Pareie seu Vita para começar."
     var isBusy = false {
-        didSet { if !isBusy, let sighting = pendingSighting { adopt(sighting) } }
+        didSet { if oldValue && !isBusy { workEnded() } }
     }
     /// An address seen during a transfer, applied once it ends.
     private var pendingSighting: VitaLocator.Sighting?
@@ -20,6 +20,14 @@ final class TransferStore {
     /// The paired Vita answered Bonjour on this network just now.
     var vitaNearby = false
     private let locator = VitaLocator()
+    private var checks: [VitaLocator.Sighting: Task<Void, Never>] = [:]
+    /// Several files at a time. It lives here, not in its screen, so the
+    /// queue keeps going when that screen closes.
+    private(set) var queue: BatchViewModel?
+    var working: Bool { isBusy || queue?.busy == true }
+    /// Automatic tries since the person last acted or something was delivered.
+    private var automaticTries = 0
+    private static let triesLimit = 5
     private var task: Task<Void, Never>?
     private let folder: URL
     private var recordURL: URL { folder.appendingPathComponent("transfer.json") }
@@ -33,6 +41,49 @@ final class TransferStore {
             if stored.complete { progress = stored.size }
             message = stored.complete ? "Arquivo recebido pelo Vita." : "Arquivo pronto para enviar ou retomar."
         } else if device != nil { message = "Vita pareado. Selecione um arquivo." }
+        openQueue()
+        startLocating()
+    }
+
+    private func openQueue() {
+        guard let device else { queue = nil; return }
+        let model = BatchViewModel(device: device)
+        model.onIdle = { [weak self] in self?.workEnded() }
+        model.onUnreachable = { [weak self] in self?.lostContact() }
+        model.onPause = { [weak self] in self.map { $0.automaticTries = Self.triesLimit } }
+        queue = model
+        Task { await model.load(); deliverQueued() }
+    }
+
+    private func workEnded() {
+        if let sighting = pendingSighting { adopt(sighting) }
+        deliverQueued()
+    }
+
+    /// Sends what is waiting, one thing at a time, while the Vita is around.
+    /// iOS suspends the app in the background, so this runs with it open.
+    private func deliverQueued() {
+        guard vitaNearby, !working, automaticTries < Self.triesLimit else { return }
+        if let record, record.queued == true, !record.complete {
+            automaticTries += 1
+            send(automatic: true)
+        } else if let batch = queue?.firstQueued {
+            automaticTries += 1
+            queue?.send(batch.id)
+        }
+    }
+
+    /// The Vita went away mid-way: forget it and look again shortly.
+    private func lostContact() {
+        vitaNearby = false
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if !working && !vitaNearby { startLocating() }
+        }
+    }
+
+    func returnedToForeground() {
+        automaticTries = 0
         startLocating()
     }
 
@@ -40,6 +91,8 @@ final class TransferStore {
     /// a different network no longer needs a new QR code.
     func startLocating() {
         pendingSighting = nil
+        checks.values.forEach { $0.cancel() }
+        checks = [:]
         // An empty network reports nothing, so start from "not seen yet".
         vitaNearby = false
         guard let fingerprint = device?.fingerprint else { locator.stop(); return }
@@ -51,19 +104,50 @@ final class TransferStore {
     }
 
     private func adopt(_ sighting: VitaLocator.Sighting) {
-        guard var current = device else { pendingSighting = nil; return }
-        vitaNearby = true
         // The operation in flight keeps its address; the next one uses the new.
-        guard !isBusy else { pendingSighting = sighting; return }
+        guard !working else { pendingSighting = sighting; return }
         pendingSighting = nil
-        guard current.host != sighting.host || current.port != sighting.port else { return }
-        current.host = sighting.host
-        current.port = sighting.port
-        do { try DeviceKeychain.save(current); device = current } catch { return }
+        guard let current = device, checks[sighting] == nil else { return }
+        if current.host == sighting.host && current.port == sighting.port { arrived(); return }
+        // Anyone on the network can announce the public fingerprint. The saved
+        // address changes only for the console that holds the certificate.
+        var candidate = current
+        candidate.host = sighting.host
+        candidate.port = sighting.port
+        let proposed = candidate
+        checks[sighting] = Task {
+            for _ in 0..<4 {
+                do {
+                    let proven = try await TransferClient(device: proposed).provesIdentity()
+                    guard !Task.isCancelled else { return }
+                    checks[sighting] = nil
+                    if proven { move(to: proposed, from: current, sighting) }
+                    return
+                } catch {
+                    // Busy with someone's block, or gone; an impostor ends here too.
+                    guard !Task.isCancelled, TransferError.isUnreachable(error) else { break }
+                    try? await Task.sleep(for: .seconds(5))
+                }
+            }
+            if !Task.isCancelled { checks[sighting] = nil }
+        }
+    }
+
+    private func move(to proposed: PairedDevice, from previous: PairedDevice, _ sighting: VitaLocator.Sighting) {
+        guard device == previous else { return }
+        guard !working else { pendingSighting = sighting; return }
+        do { try DeviceKeychain.save(proposed); device = proposed } catch { return }
+        queue?.follow(proposed)
+        arrived()
+    }
+
+    private func arrived() {
+        vitaNearby = true
+        deliverQueued()
     }
 
     func pair(_ raw: String) {
-        guard !isBusy else { return }
+        guard !working else { return }
         isBusy = true; showNetworkSettings = false; message = "Verificando a rede local…"
         task = Task {
             defer { isBusy = false }
@@ -86,6 +170,7 @@ final class TransferStore {
                     let paired = try await TransferClient.pair(descriptor)
                     try DeviceKeychain.save(paired)
                     device = paired
+                    openQueue()
                     startLocating()
                     showNetworkSettings = false
                     message = "Vita pareado. Pronto para enviar."
@@ -132,8 +217,8 @@ final class TransferStore {
     }
 
     func forget() {
-        guard !isBusy else { return }
-        do { try DeviceKeychain.remove(); device = nil; startLocating(); message = "Pareie o Vita novamente." }
+        guard !working else { return }
+        do { try DeviceKeychain.remove(); device = nil; queue = nil; startLocating(); message = "Pareie o Vita novamente." }
         catch { message = error.localizedDescription }
     }
 
@@ -178,37 +263,61 @@ final class TransferStore {
         catch { message = error.localizedDescription }
     }
 
-    func send() {
-        guard !isBusy, var pending = record, !pending.complete, let device else { return }
+    func send(automatic: Bool = false) {
+        guard !working, var pending = record, !pending.complete, let device else { return }
         if let fingerprint = pending.receiverFingerprint, fingerprint != device.fingerprint { message = TransferError.differentDevice.localizedDescription; return }
+        if !automatic { automaticTries = 0 }
         pending.receiverFingerprint = device.fingerprint
+        // Kept on disk: a send the person asked for survives the app closing.
+        pending.queued = true
         do { try persist(pending); record = pending } catch { message = error.localizedDescription; return }
         bytesPerSecond = 0
         timingStart = nil
-        isBusy = true; message = "Conectando ao Vita…"
+        isBusy = true; message = "Procurando o Vita…"
         let file = folder.appendingPathComponent(pending.localName)
         let client = TransferClient(device: device)
+        let seen = vitaNearby
         task = Task {
             defer { isBusy = false }
             do {
+                if !seen {
+                    let report = await LocalNetworkProbe.check(host: device.host, port: device.port)
+                    try Task.checkCancellation()
+                    if !report.connected { throw URLError(.cannotConnectToHost) }
+                }
                 message = "Conectando… Se o Vita pedir, aperte X."
                 let result = try await client.sendResuming(pending, file: file) { state in
                     await self.updateProgress(state)
                 }
                 if result.complete {
                     pending.complete = true
+                    pending.queued = nil
                     try persist(pending)
                     record = pending
+                    automaticTries = 0
                     let archive = BatchRepository(database: folder.appendingPathComponent("batches.sqlite"))
                     try await archive.archive(pending)
                     message = "Arquivo recebido e verificado no Vita."
                     writeTransferDiagnostic(pending, error: nil)
                 }
             } catch {
-                message = Task.isCancelled ? "Pausado. Você pode retomar." : error.localizedDescription
+                if !Task.isCancelled && TransferError.isUnreachable(error) {
+                    message = "Na fila. O envio continua quando o Vita aparecer, com o VitaDrop aberto no iPhone."
+                    lostContact()
+                } else {
+                    if !pending.complete { pending.queued = nil; try? persist(pending); record = pending }
+                    message = Task.isCancelled ? "Pausado. Você pode retomar." : error.localizedDescription
+                }
                 writeTransferDiagnostic(pending, error: message)
             }
         }
+    }
+
+    func leaveQueue() {
+        guard !isBusy, var waiting = record, waiting.queued == true else { return }
+        waiting.queued = nil
+        do { try persist(waiting); record = waiting; message = "Fora da fila. Envie quando quiser." }
+        catch { message = error.localizedDescription }
     }
 
     private struct TransferDiagnostic: Codable {
@@ -242,7 +351,8 @@ final class TransferStore {
         if let record { writeTransferDiagnostic(record, error: nil) }
     }
 
-    func pause() { task?.cancel() }
+    /// Pausing one thing must not start the next in line.
+    func pause() { automaticTries = Self.triesLimit; task?.cancel() }
     func discard() {
         guard !isBusy, let record else { return }
         isBusy = true

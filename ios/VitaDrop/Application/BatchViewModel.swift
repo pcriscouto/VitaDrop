@@ -5,11 +5,18 @@ import Observation
 final class BatchViewModel {
     var batches: [TransferBatch] = []
     var destination = "ux0:/data/VitaDrop/received"
-    var busy = false
+    var busy = false {
+        didSet { if oldValue && !busy { onIdle?() } }
+    }
     var message = ""
-    private let device: PairedDevice
+    private(set) var device: PairedDevice
+    /// Work ended; and, separately, the Vita stopped answering.
+    var onIdle: (() -> Void)?
+    var onUnreachable: (() -> Void)?
+    var onPause: (() -> Void)?
     private let repository: any BatchPersistence
-    private let remote: any VitaRemote
+    private let suppliedRemote: (any VitaRemote)?
+    private var remote: any VitaRemote { suppliedRemote ?? TransferClient(device: device) }
     private let staging: URL
     private var task: Task<Void, Never>?
     enum ConflictChoice { case skip, replace, keepBoth }
@@ -20,15 +27,24 @@ final class BatchViewModel {
         staging = root.appendingPathComponent("batch-files")
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         self.repository = repository ?? BatchRepository(database: root.appendingPathComponent("batches.sqlite"))
-        self.remote = remote ?? TransferClient(device: device)
+        suppliedRemote = remote
     }
+    /// The same console at a new address.
+    func follow(_ device: PairedDevice) {
+        guard !busy, device.fingerprint == self.device.fingerprint else { return }
+        self.device = device
+    }
+    var firstQueued: TransferBatch? { batches.first { $0.queued == true } }
     func load() async {
+        // Reloading under a running send would swap the items it is updating.
+        guard !busy else { return }
         do {
             let legacy = staging.deletingLastPathComponent().appendingPathComponent("transfer.json")
             if let data = try? Data(contentsOf: legacy), let record = try? JSONDecoder().decode(TransferRecord.self, from: data) {
                 try await repository.archive(record)
             }
-            batches = try await repository.load().filter { $0.fingerprint == device.fingerprint }
+            let stored = try await repository.load().filter { $0.fingerprint == device.fingerprint }
+            if !busy { batches = stored }
         }
         catch { message = error.localizedDescription }
     }
@@ -60,6 +76,8 @@ final class BatchViewModel {
         task = Task {
             defer { busy = false }
             do {
+                batches[index].queued = true
+                try await repository.save(batches[index])
                 let client = try await remote.authorize()
                 for itemIndex in batches[index].items.indices {
                     try Task.checkCancellation()
@@ -89,8 +107,9 @@ final class BatchViewModel {
                             batches[index].items[itemIndex].existingHash = info?.sha256
                         }
                     } catch {
-                        batches[index].items[itemIndex].state = .failed
-                        batches[index].items[itemIndex].error = error.localizedDescription
+                        let waiting = !Task.isCancelled && TransferError.isUnreachable(error)
+                        batches[index].items[itemIndex].state = waiting ? .waiting : .failed
+                        batches[index].items[itemIndex].error = waiting ? nil : error.localizedDescription
                         try await repository.save(batches[index])
                         if Task.isCancelled || error is URLError { throw error }
                     }
@@ -100,8 +119,19 @@ final class BatchViewModel {
                         try? FileManager.default.removeItem(at: staging.appendingPathComponent(record.localName))
                     }
                 }
-                message = "Fila atualizada. Confira as pendências."
-            } catch { message = Task.isCancelled ? "Pausado." : error.localizedDescription }
+                batches[index].queued = nil
+                try await repository.save(batches[index])
+                message = batches[index].finished == batches[index].items.count ? "Tudo entregue." : "Fila atualizada. Confira as pendências."
+            } catch {
+                if !Task.isCancelled && TransferError.isUnreachable(error) {
+                    message = "Na fila. Continua quando o Vita aparecer, com o VitaDrop aberto no iPhone."
+                    onUnreachable?()
+                } else {
+                    batches[index].queued = nil
+                    try? await repository.save(batches[index])
+                    message = Task.isCancelled ? "Pausado." : error.localizedDescription
+                }
+            }
         }
     }
     private func update(_ batch: Int, _ item: Int, _ offset: UInt64) {
@@ -123,7 +153,14 @@ final class BatchViewModel {
             } catch { message = error.localizedDescription }
         }
     }
-    func pause() { task?.cancel() }
+    func pause() { onPause?(); task?.cancel() }
+    func leaveQueue(_ id: String) {
+        guard !busy, let index = batches.firstIndex(where: { $0.id == id }) else { return }
+        batches[index].queued = nil
+        message = ""
+        let batch = batches[index]
+        Task { try? await repository.save(batch) }
+    }
     func resolve(_ batch: String, _ item: String, _ choice: ConflictChoice, all: Bool) {
         guard !busy, let b = batches.firstIndex(where: { $0.id == batch }) else { return }
         busy = true

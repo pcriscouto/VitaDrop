@@ -47,6 +47,8 @@ Você tem 90 segundos para responder. Se o tempo acabar, escaneie de novo. Para 
 3. Toque em **Enviar ao Vita**.
 4. O ✕ que você apertou no pareamento já autoriza este iPhone. Os envios chegam sozinhos, mesmo depois de fechar e abrir o app. Para tirar o acesso, aperte **○ Revogar acesso** no Vita; o próximo envio volta a pedir ✕.
 
+**Vita desligado ou longe?** Toque em enviar mesmo assim. O envio fica **na fila** e continua sozinho quando o Vita aparecer na rede, desde que o VitaDrop esteja aberto no iPhone: o iOS não deixa enviar com o app fechado. Vários arquivos seguem mesmo se você fechar a tela deles. Para desistir, toque em **Tirar da fila**.
+
 <img src="images/vita-receiving.png" width="560" alt="Vita recebendo">
 
 Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e quanto já chegou. No fim, os dois aparelhos mostram **Recebido e verificado**: o SHA-256 do arquivo no Vita bate com o do iPhone.
@@ -55,6 +57,7 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 
 - **Mover para outra pasta pelo Vita:** depois de um recebimento, aperte **□ Mover para pasta**. Navegue com o direcional, entre nas pastas com **✕**, volte com **○**, troque entre `ux0:` e `uma0:` com **L/R** e confirme com **□ Mover aqui**.
 - **Pelo iPhone:** use **Mover** ou **Localizar** no cartão do arquivo entregue, ou a aba **Explorar** para navegar nas pastas do Vita.
+- **Excluir e desfazer:** o que você exclui pelo iPhone vai para a **lixeira do Vita** e fica lá por 7 dias. Em **Explorar**, toque no ícone de lixeira para restaurar, apagar de vez ou esvaziar. Enquanto está na lixeira, o item ainda ocupa espaço no cartão.
 
 ## 6. Receba com o app fechado (experimental)
 
@@ -97,11 +100,11 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
 | --- | --- |
 | O iPhone não acha o Vita | Confirme que os dois estão na mesma rede e que o VitaDrop está aberto no Vita (ou o plugin ativo e o Vita acordado). Em *Ajustes › Privacidade › Rede Local*, deixe o VitaDrop ligado. |
 | O endereço do Vita mudou | O iPhone procura o Vita sozinho pela rede. Se o cartão ficar em *Procurando na rede…*, toque em **Reconectar por QR**. |
-| O envio parou no meio | Reabra o VitaDrop no Vita e toque em **Retomar envio** no iPhone. Ele continua de onde parou. |
+| O envio parou no meio | Se aparecer *Na fila*, ele continua sozinho de onde parou quando o Vita voltar. Se não, toque em **Retomar envio**. |
 | O Vita apagou a tela durante um envio longo | O VitaDrop impede a suspensão automática enquanto está aberto. Mantenha o app em primeiro plano. |
 | O plugin não recebe | Veja `ux0:data/VitaDrop/core.log` no VitaShell. *Memória insuficiente* quer dizer que ele se desativou; *sem iPhone pareado* pede o pareamento pelo app. |
 | "O acesso foi revogado" | Abra o VitaDrop no Vita, envie de novo e aperte ✕. |
-| Pouco espaço | O topo da tela do Vita mostra o espaço livre. O envio é recusado antes de começar se não couber. |
+| Pouco espaço | O topo da tela do Vita mostra o espaço livre. O envio é recusado antes de começar se não couber. Esvazie a lixeira em **Explorar** para liberar espaço. |
 
 ## Privacidade
 

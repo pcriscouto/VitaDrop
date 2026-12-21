@@ -37,8 +37,8 @@ python3 scripts/test-integration.py --ui-simulator <UUID>            # + interfa
 scripts/vita-preview.sh                                              # PNG de cada tela do Vita
 ```
 
-- **Receptor no Mac:** roda em loopback, numa pasta temporária. Cobre pareamento, confiança e revogação, limites, queda no meio de um bloco, reinício, journal corrompido, hash calculado durante o recebimento (inclusive com o estado ausente ou danificado), cache de hash, mover, copiar e apagar. Também roda com `-DVD_SANITIZE=ON` (ASan/UBSan) e com ThreadSanitizer.
-- **Cliente Swift:** usa a implementação Swift real contra o receptor do Mac, com interrupção, retomada e conferência independente do SHA-256.
+- **Receptor no Mac:** roda em loopback, numa pasta temporária. Cobre pareamento, confiança e revogação, limites, queda no meio de um bloco, reinício, journal corrompido, hash calculado durante o recebimento (inclusive com o estado ausente ou danificado), cache de hash, mover, copiar e apagar. Cobre também a lixeira. Roda com `-DVD_SANITIZE=ON` (ASan/UBSan) e com ThreadSanitizer.
+- **Cliente Swift:** usa a implementação Swift real contra o receptor do Mac, com interrupção, retomada, lixeira, fila com o Vita ausente e conferência independente do SHA-256.
 - **Núcleo no Mac:** `vitadrop-host --core --port N --mdns-port N` roda o supervisor real. O teste cobre a troca com o app no meio de um bloco, o app que trava, a revogação e pacotes mDNS malformados. Com `--ip <IP da rede> --mdns-port 5353`, dá para vê-lo com `dns-sd -B _vitadrop._tcp`. Não prova memória nem estabilidade dentro do SceShell; isso só o console mostra.
 - **Prévias:** `vita-preview.sh` compila a interface do Vita sobre um substituto do `vita2d` e desenha cada estado em `build/vita-preview/`. A prova final é sempre o console.
 
@@ -46,7 +46,7 @@ scripts/vita-preview.sh                                              # PNG de ca
 
 - **Pareamento:** o QR traz endereço, porta, impressão digital SHA-256 do certificado e um segredo de uso único. O iPhone fixa o certificado e troca o segredo por um token guardado no Keychain, depois que alguém aperta ✕ no Vita.
 - **Confiança (`/v2/session`):** o ✕ do pareamento autoriza o iPhone e fica gravado em `trust.state`, preso ao resumo do token atual. `DELETE` ou ○ no Vita revoga, também de forma persistente; depois disso, `POST` pede ✕ de novo.
-- **Descoberta:** o receptor anuncia `_vitadrop._tcp` por mDNS, com a impressão digital do certificado em `fp` e o endereço em `at`. O `at` muda o registro TXT quando o endereço muda; sem isso, o iOS não avisa o app. O iPhone só aceita o anúncio com a impressão do Vita pareado, e o TLS continua fixado.
+- **Descoberta:** o receptor anuncia `_vitadrop._tcp` por mDNS, com a impressão digital do certificado em `fp` e o endereço em `at`. O `at` muda o registro TXT quando o endereço muda; sem isso, o iOS não avisa o app. O iPhone só aceita o anúncio com a impressão do Vita pareado e só troca o endereço salvo depois que o console prova ter o certificado.
 - **Núcleo em segundo plano (`vitadrop_core.suprx`):** `core_supervisor.c` roda o mesmo servidor sem tela, dentro do SceShell. Não pareia (`pair_in_app`) nem pede ✕ (`confirmation_unavailable`). Também não inicia a rede: espera a do sistema, para não tomar o lugar dela.
 - **Troca entre app e núcleo:** os dois dividem porta, identidade e pasta, então só um atende por vez. O app mantém um sinal em `core.pause`. O núcleo termina o pedido em curso (avisando em `core.busy`), fecha a porta e grava `core.yielded`; só então o app atende. O núcleo retoma quando o app fecha ou fica 20 s sem sinal.
 - **Transferência (`/v2/transfers/<id>`):**
@@ -55,6 +55,7 @@ scripts/vita-preview.sh                                              # PNG de ca
   - `POST .../finish` confere e publica o arquivo.
   - O receptor calcula o SHA-256 enquanto recebe e guarda o estado a cada bloco. Por isso a conferência final não relê o arquivo.
 - **Arquivos (`/v2/directories`, `/v2/file`, `/v2/read`, `/v2/mutations`):** listar, criar pastas, ler, copiar, mover e apagar, sempre conferindo o SHA-256 informado. Os caminhos do próprio receptor e `ur0:` ficam protegidos.
+- **Lixeira (`/v2/trash`):** `POST` move um arquivo ou pasta para `data/VitaDrop/trash/<id>` no mesmo cartão; `GET` lista; `DELETE` esvazia. Em `/v2/trash/<id>`, `POST` restaura e `DELETE` apaga de vez. O caminho original fica em `state/trash-<id>`, gravado antes da mudança. O que passa de 7 dias sai quando o servidor inicia ou a lista é aberta. Pastas de primeiro nível são recusadas. A operação `delete` de `/v2/mutations` continua definitiva e só serve para concluir uma mudança de pasta já conferida.
 
 ## Desempenho no Vita
 
