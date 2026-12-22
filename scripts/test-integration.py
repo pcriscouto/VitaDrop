@@ -2,6 +2,7 @@
 """Exercise the original receiver over TLS and optionally run the actual iOS client."""
 import argparse
 import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -35,11 +36,13 @@ class Receiver:
         self.token = None
         self.log = directory / "server.log"
 
-    def start(self, ttl=None):
+    def start(self, ttl=None, mdns=None):
         with self.log.open("ab") as log:
             command = [str(ROOT / "build/host/vitadrop-host"), "--data", str(self.directory), "--port", str(self.port), "--auto-confirm"]
             if ttl is not None:
                 command.extend(["--pair-ttl-ms", str(ttl)])
+            if mdns is not None:
+                command.extend(["--mdns-port", str(mdns)])
             self.process = subprocess.Popen(
                 command,
                 stdout=subprocess.PIPE, stderr=log, text=True,
@@ -130,7 +133,7 @@ def test_session(directory):
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
         # The receiver's own state is out of reach, even for a trusted iPhone.
-        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.armed", "core.log", "trash"):
+        for name in ("client.tokens", "trust.state", "core.armed", "core.ready", "core.rung", "core.log", "trash"):
             receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})
@@ -613,52 +616,21 @@ def port_open(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def test_core(directory):
-    # Pair in the app first: the core never pairs, it relies on that X.
-    app = Receiver(directory, available_port())
-    app.start()
+def test_discovery(directory):
+    # Bonjour: found by type, identified by fingerprint, resolved to the port.
+    port = available_port()
+    app = Receiver(directory, 0)
+    app.start(mdns=port)
     try:
-        app.pair()
-        fingerprint, token, port = app.fields["fp"], app.token, app.port
-    finally:
-        app.stop()
-    mdns_port = available_port()
-    log = (directory / "core.log").open("ab")
-    (directory / "core.armed").write_text("")
-    core = subprocess.Popen([str(ROOT / "build/host/vitadrop-host"), "--data", str(directory),
-                             "--port", str(port), "--mdns-port", str(mdns_port), "--core"],
-                            stdout=subprocess.PIPE, stderr=log, text=True)
-    try:
-        assert core.stdout.readline().startswith("CORE ")
-        assert wait_for(lambda: port_open(port)), "core did not start serving"
-        client = Receiver(directory, port)
-        client.fields, client.token = {"fp": fingerprint}, token
-        # A start is spent until the core has run well for a while.
-        armed = directory / "core.armed"
-        assert not armed.exists(), "the next start was allowed before this one proved itself"
-        # The paired iPhone is served at once, with no session confirmation.
-        assert client.request("GET", "/v2/session")["active"]
-        client.request("GET", "/v2/transfers/" + "e" * 32, expected=404)
-        data = b"sent while the app is closed"
-        path = "/v2/transfers/" + "e" * 32
-        client.request("PUT", path, headers=metadata("background.txt", data))
-        client.request("PUT", path + "/data", headers={"X-Offset": "0"}, body=data)
-        assert client.request("POST", path + "/finish")["complete"]
-        assert wait_for(armed.exists, 6), "a healthy core never earned its next start"
-        # It cannot pair and cannot ask for X: there is no one to press it.
-        assert client.request("POST", "/v1/pair", expected=403, auth="Pair " + "0" * 64) == {"error": "pair_in_app"}
-        assert not client.request("DELETE", "/v2/session")["active"]
-        # A revoked iPhone cannot fall back to the older protocol either.
-        assert client.request("GET", "/v1/transfers/" + "e" * 32, expected=403) == {"error": "session_required"}
-        assert client.request("DELETE", "/v1/transfers/" + "e" * 32, expected=403) == {"error": "session_required"}
-        assert client.request("POST", "/v2/session", expected=403) == {"error": "confirmation_unavailable"}
-        # Bonjour: found by type, identified by fingerprint, resolved to the port.
         service = "_vitadrop._tcp.local"
-        records = mdns_query(mdns_port, [(service, 12)])
+        records = mdns_query(port, [(service, 12)])
         instance = records[(service, 12)]
         assert instance.startswith("PS Vita (") and instance.endswith("._vitadrop._tcp.local")
-        assert f"fp={fingerprint}" in records[(instance, 16)]
-        assert f"at=127.0.0.1:{port}" in records[(instance, 16)]
+        assert f"fp={app.fields['fp']}" in records[(instance, 16)]
+        assert f"at=127.0.0.1:{app.port}" in records[(instance, 16)]
+        srv_port, host = records[(instance, 33)]
+        assert srv_port == app.port and records[(host, 1)] == "127.0.0.1"
+        assert mdns_query(port, [(host, 1)])[(host, 1)] == "127.0.0.1"
         # Anyone on the network can send garbage to this port.
         noise = random.Random(7)
         valid = b"\0\1\0\0\0\1\0\0\0\0\0\0\x09_vitadrop\x04_tcp\x05local\0\0\x0c\0\1"
@@ -668,66 +640,85 @@ def test_core(directory):
                 for _ in range(noise.randrange(6)):
                     if packet:
                         packet[noise.randrange(len(packet))] = noise.choice((0, 0x3F, 0xC0, 0xFF, noise.randrange(256)))
-                udp.sendto(bytes(packet), ("127.0.0.1", mdns_port))
+                udp.sendto(bytes(packet), ("127.0.0.1", port))
                 if i % 50 == 0:
                     time.sleep(0.005)
-        assert wait_for(lambda: answers(mdns_port, service)), "Bonjour stopped answering after malformed packets"
-        srv_port, host = records[(instance, 33)]
-        assert srv_port == port and records[(host, 1)] == "127.0.0.1"
-        assert mdns_query(mdns_port, [(host, 1)])[(host, 1)] == "127.0.0.1"
-        # The app opens: the core finishes, closes its port and says so.
-        pause, yielded = directory / "core.pause", directory / "core.yielded"
-        pause.write_text("1")
-        assert wait_for(lambda: yielded.exists() and not port_open(port)), "core did not yield"
-        # A heartbeat that stops (an app crash) gives the port back on its own.
-        assert wait_for(lambda: port_open(port), timeout=30), "core did not recover from a stale app"
-        assert not yielded.exists()
-        # Opening the network again is a new risk, so the permission is spent again.
-        assert not armed.exists() and wait_for(armed.exists, 6)
-        # A clean exit of the app gives it back as well.
-        pause.write_text("2")
-        assert wait_for(lambda: yielded.exists() and not port_open(port))
-        # Trust granted again in the app is what the core finds on its return.
-        app.start()
-        app.request("POST", "/v2/session")
-        app.stop()
-        pause.unlink()
-        assert wait_for(lambda: port_open(port) and not yielded.exists())
-        assert client.request("GET", "/v2/session")["active"]
-        # The app opens during an upload: the core says it is busy, keeps the
-        # port until the block is safe, and only then steps aside.
-        big = bytes(range(256)) * 8192
-        path = "/v2/transfers/" + "f" * 32
-        client.request("PUT", path, headers=metadata("handover.bin", big))
-        connection = client.connect()
-        connection.putrequest("PUT", path + "/data")
-        for key, value in {"Authorization": f"Bearer {token}", "X-Offset": "0", "Content-Length": str(len(big))}.items():
-            connection.putheader(key, value)
-        connection.endheaders()
-        connection.send(big[:len(big) // 2])
-        busy = directory / "core.busy"
-        for beat in range(3, 7):
-            pause.write_text(str(beat))
-            assert wait_for(busy.exists, 3), "core did not report the request in flight"
-            assert not yielded.exists(), "core yielded in the middle of a block"
-            connection.send(big[len(big) // 2 + (beat - 3) * len(big) // 8:len(big) // 2 + (beat - 2) * len(big) // 8])
-            time.sleep(0.6)
-        reply = connection.getresponse()
-        assert reply.status == 200 and json.loads(reply.read())["offset"] == len(big)
-        connection.close()
-        assert wait_for(lambda: yielded.exists() and not busy.exists() and not port_open(port))
-        app.start()
-        assert app.request("POST", path + "/finish")["complete"], "the app could not finish the core's upload"
-        app.stop()
-        print("PASS host: background core serves, yields to the app and answers Bonjour", flush=True)
+        assert wait_for(lambda: answers(port, service)), "Bonjour stopped answering after malformed packets"
+        print("PASS host: Bonjour discovery, malformed packets survived", flush=True)
     finally:
-        core.terminate()
-        core.wait(timeout=10)
-        core.stdout.close()
+        app.stop()
+
+
+def test_doorbell(directory):
+    app = Receiver(directory, 0)
+    app.start()
+    app.pair()
+    port = available_port()
+    log = (directory / "bell.log").open("ab")
+    bell = subprocess.Popen([str(ROOT / "build/host/vitadrop-host"), "--data", str(directory), "--doorbell", str(port)],
+                            stdout=subprocess.PIPE, stderr=log, text=True)
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.settimeout(1)
+    udp.connect(("127.0.0.1", port))
+
+    def ask(message):
+        udp.send(message)
+        try:
+            return udp.recv(200)
+        except socket.timeout:
+            return None
+
+    def proof(token, challenge):
+        key = hashlib.sha256(token.encode()).hexdigest().encode()
+        return b"VDRB1!" + hmac.new(key, b"VitaDrop doorbell" + challenge, hashlib.sha256).digest()
+
+    def challenge():
+        reply = ask(b"VDRB1?")
+        assert len(reply) == 22 and reply[:6] == b"VDRB1N"
+        return reply[6:]
+
+    def opened():
+        return bool(select.select([bell.stdout], [], [], 0.3)[0]) and bell.stdout.readline() == "OPEN\n"
+
+    try:
+        assert bell.stdout.readline().startswith("BELL ")
+        assert ask(proof(app.token, bytes(16))) is None, "rang without a challenge"
+        first = challenge()
+        assert first != challenge(), "a challenge was repeated"
+        assert ask(proof("0" * 64, challenge())) is None and not opened(), "a stranger rang"
+        # A game is open: say so and leave it alone.
+        (directory / "busy").touch()
+        assert ask(proof(app.token, challenge())) == b"VDRB1=B" and not opened()
+        (directory / "busy").unlink()
+        good = proof(app.token, challenge())
+        assert ask(good) == b"VDRB1=A" and opened(), "the trusted iPhone could not ring"
+        assert ask(good) is None, "a recorded ring worked twice"
+        # Ringing again while the app starts must not launch it twice.
+        assert ask(proof(app.token, challenge())) == b"VDRB1=A" and not opened()
+        noise = random.Random(11)
+        for i in range(3000):
+            udp.send((b"VDRB1" if i % 2 else b"") + noise.randbytes(noise.randrange(1, 1400)))
+            if i % 50 == 0:
+                time.sleep(0.005)
+        udp.close()
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.settimeout(1)
+        udp.connect(("127.0.0.1", port))
+        # Revoked on the Vita: the key is gone and so is the bell.
+        app.request("DELETE", "/v2/session")
+        assert ask(proof(app.token, challenge())) is None
+        assert bell.poll() is None
+        print("PASS host: doorbell opens the app once, only for the trusted iPhone", flush=True)
+    finally:
+        app.stop()
+        udp.close()
+        bell.terminate()
+        bell.wait(timeout=10)
+        bell.stdout.close()
         log.close()
-        bad = (directory / "core.log").read_text(errors="replace")
+        bad = (directory / "bell.log").read_text(errors="replace")
         if "AddressSanitizer" in bad or "runtime error:" in bad:
-            raise AssertionError(f"Core sanitizer detected an error: {bad[-3000:]}")
+            raise AssertionError(f"Doorbell sanitizer detected an error: {bad[-3000:]}")
 
 
 def main():
@@ -754,8 +745,10 @@ def main():
         test_session(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-trash-", dir=ROOT / "build") as temporary:
         test_trash(Path(temporary))
-    with tempfile.TemporaryDirectory(prefix="vitadrop-core-", dir=ROOT / "build") as temporary:
-        test_core(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-discovery-", dir=ROOT / "build") as temporary:
+        test_discovery(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-doorbell-", dir=ROOT / "build") as temporary:
+        test_doorbell(Path(temporary))
     if args.simulator:
         with tempfile.TemporaryDirectory(prefix="vitadrop-ios-", dir=ROOT / "build") as temporary:
             test_ios(Path(temporary), args.simulator, args.size)

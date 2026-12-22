@@ -59,11 +59,11 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 - **Pelo iPhone:** use **Mover** ou **Localizar** no cartão do arquivo entregue, ou a aba **Explorar** para navegar nas pastas do Vita.
 - **Excluir e desfazer:** o que você exclui pelo iPhone vai para a **lixeira do Vita** e fica lá por 7 dias. Em **Explorar**, toque no ícone de lixeira para restaurar, apagar de vez ou esvaziar. Enquanto está na lixeira, o item ainda ocupa espaço no cartão.
 
-## 6. Receba com o app fechado (experimental)
+## 6. Deixe o iPhone abrir o VitaDrop (experimental)
 
-O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, sem abrir o app. **Não use ainda no dia a dia:** a versão 1.31 impediu um Vita Slim de ligar até ser removida. A 1.32 gasta menos memória e tem uma trava de segurança, mas ainda não foi confirmada num console. Não pule a cópia de segurança.
+O **VitaDrop Core** é um plugin que funciona como uma campainha. Quando você envia pelo iPhone, ele abre o VitaDrop no Vita, o arquivo chega e o app se fecha sozinho. **Ainda não foi confirmado num console:** uma versão antiga, bem maior, impediu um Vita Slim de ligar até ser removida. Não pule a cópia de segurança.
 
-1. Pareie o iPhone pelo app (seção 3). O plugin não pareia sozinho.
+1. Pareie o iPhone pelo app (seção 3).
 2. No VitaShell, abra a pasta do taiHEN: `ux0:tai/` se existir um `config.txt` nela; senão, `ur0:tai/`. Copie esse `config.txt` para um lugar seguro.
 3. Copie `ux0:app/VDROP0001/vitadrop_core.suprx`, que vem com o app, para `ur0:tai/`.
 4. No `config.txt`, logo abaixo da linha `*main`, acrescente a linha abaixo. Se não houver `*main`, crie-a no fim do arquivo.
@@ -72,16 +72,19 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
    ur0:tai/vitadrop_core.suprx
    ```
 
-5. Abra o VitaDrop no Vita e aperte **△ Permitir segundo plano**.
-6. Desligue e ligue o Vita. O plugin espera 40 segundos antes de começar. Depois disso, abra o VitaDrop: a tela deve dizer **Segundo plano ativo**.
+5. Abra o VitaDrop no Vita e aperte **△ Permitir campainha**.
+6. Desligue e ligue o Vita e espere um minuto na tela inicial. Depois disso, o VitaDrop do Vita deve dizer **Campainha ativa**.
 
-<img src="images/vita-ready.png" width="560" alt="Vita autorizado e com o segundo plano ativo">
+<img src="images/vita-ready.png" width="560" alt="Vita autorizado e com a campainha ativa">
 
 **O que esperar:**
 
-- O iPhone autorizado pode enviar, mover e apagar arquivos sempre que o Vita estiver acordado e no Wi-Fi. Em repouso, nada chega.
-- Se você abrir o app durante um envio, ele espera o trecho atual terminar antes de assumir.
-- **Trava de segurança:** o plugin gasta a permissão ao começar e só a recupera depois de 90 segundos funcionando bem. Se o Vita travar, ou for desligado antes disso, o plugin fica desligado na próxima vez, até você apertar △ de novo.
+- Funciona com o Vita acordado, no Wi-Fi e na tela inicial. Em repouso, nada chega.
+- **Com um jogo ou outro app aberto, a campainha não interrompe.** O envio fica na fila do iPhone e segue quando você sair do jogo, com o VitaDrop aberto no iPhone.
+- Aberto pela campainha, o VitaDrop se fecha após um minuto sem uso. Aperte qualquer botão para mantê-lo aberto.
+- Só o iPhone autorizado consegue tocar. Revogar o acesso com ○ desliga a campainha para ele.
+- A aba **Explorar** não toca a campainha: para navegar nas pastas, abra o VitaDrop no Vita.
+- **Trava de segurança:** o plugin gasta a permissão ao começar e a recupera após cerca de um minuto funcionando bem. Se o Vita travar, ou for desligado antes disso, o plugin fica desligado na próxima vez, até você apertar △ de novo.
 - Ao atualizar o VitaDrop, repita o passo 3 e reinicie.
 
 **Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, segure o botão de energia por 30 segundos e ligue de novo: a trava deve impedir o plugin de começar. Se ainda travar, ligue segurando **L** até a tela inicial aparecer e exclua `ur0:tai/vitadrop_core.suprx` pelo VitaShell. Não restaure nem formate o console.
@@ -94,18 +97,18 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
 | ○ | Recusa um pedido, volta uma pasta ou revoga o acesso do iPhone |
 | □ | Gera um novo QR ou move o último arquivo recebido |
 | L / R | Troca de cartão no menu de pastas |
-| △ | Permite uma tentativa do plugin de segundo plano, quando ele está desligado |
+| △ | Permite uma tentativa da campainha, quando ela está desligada |
 | START | Sai do app |
 
 ## Problemas comuns
 
 | Sintoma | O que fazer |
 | --- | --- |
-| O iPhone não acha o Vita | Confirme que os dois estão na mesma rede e que o VitaDrop está aberto no Vita (ou o plugin ativo e o Vita acordado). Em *Ajustes › Privacidade › Rede Local*, deixe o VitaDrop ligado. |
+| O iPhone não acha o Vita | Confirme que os dois estão na mesma rede e que o VitaDrop está aberto no Vita (ou a campainha ativa e o Vita na tela inicial). Em *Ajustes › Privacidade › Rede Local*, deixe o VitaDrop ligado. |
 | O endereço do Vita mudou | O iPhone procura o Vita sozinho pela rede. Se o cartão ficar em *Procurando na rede…*, toque em **Reconectar por QR**. |
 | O envio parou no meio | Se aparecer *Na fila*, ele continua sozinho de onde parou quando o Vita voltar. Se não, toque em **Retomar envio**. |
 | O Vita apagou a tela durante um envio longo | O VitaDrop impede a suspensão automática enquanto está aberto. Mantenha o app em primeiro plano. |
-| O plugin não recebe | Veja `ux0:data/VitaDrop/core.log` no VitaShell. Se o arquivo não existir, o plugin não foi carregado: confira a linha no `config.txt`. *Memória insuficiente* quer dizer que ele se desativou; *sem iPhone pareado* pede o pareamento pelo app. |
+| A campainha não abre o app | Veja `ux0:data/VitaDrop/core.log` no VitaShell. Sem o arquivo, o plugin não foi carregado: confira a linha no `config.txt`. *Sem permissão* pede o △ no app; *campainha pronta* quer dizer que ela está ouvindo. Confira também se há outro app aberto no Vita. |
 | "O acesso foi revogado" | Abra o VitaDrop no Vita, envie de novo e aperte ✕. |
 | Pouco espaço | O topo da tela do Vita mostra o espaço livre. O envio é recusado antes de começar se não couber. Esvazie a lixeira em **Explorar** para liberar espaço. |
 

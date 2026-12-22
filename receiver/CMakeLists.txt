@@ -6,7 +6,7 @@ set(DEPS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.deps" CACHE PATH "Dependency root"
 option(VD_VITA "Build for PS Vita" OFF)
 option(VD_SANITIZE "Enable host sanitizers" OFF)
 set(VD_CORE_SOURCES src/platform.c src/storage.c src/server.c src/domain/session.c
-    src/domain/remote_path.c src/domain/file_name.c src/domain/mdns_packet.c
+    src/domain/remote_path.c src/domain/file_name.c src/domain/doorbell.c src/domain/mdns_packet.c
     src/infrastructure/explorer.c src/infrastructure/trash.c src/infrastructure/mdns.c src/infrastructure/core_link.c)
 if(VD_VITA)
     include("$ENV{VITASDK}/share/vita.cmake")
@@ -16,26 +16,28 @@ if(VD_VITA)
     target_link_libraries(VitaDrop PRIVATE vita2d png z SceGxm_stub SceDisplay_stub ScePgf_stub SceSysmodule_stub SceCommonDialog_stub SceAppMgr_stub SceCtrl_stub SceNet_stub SceNetCtl_stub SceIofilemgr_stub SceLibKernel_stub SceProcessmgr_stub SceSysmem_stub ScePower_stub pthread m)
     vita_create_self(VitaDrop.self VitaDrop)
     # The background core ships inside the VPK so it can be copied to ur0:tai.
-    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.32 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
+    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.33 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
 
-    # VitaDrop Core: a SceShell user plugin with no screen and smaller buffers.
-    add_executable(vitadrop_core src/main_core.c src/core_supervisor.c ${VD_CORE_SOURCES})
-    target_compile_definitions(vitadrop_core PRIVATE VD_PIPE_CHUNK=65536u VD_HASH_CHUNK=65536u VD_READ_CHUNK=65536 VD_NET_SHARED)
+    # VitaDrop Core: a doorbell inside SceShell. Small on purpose; the build
+    # fails if it grows (scripts/check-core-imports.py).
+    add_executable(vitadrop_core src/main_doorbell.c src/domain/doorbell.c)
+    target_include_directories(vitadrop_core PRIVATE src)
+    target_compile_options(vitadrop_core PRIVATE -Os -Wall -Wextra)
     target_link_options(vitadrop_core PRIVATE -nostartfiles)
     # Weak imports, and none but these: SceShell starts plugins before it loads
     # SceNet, and a strong import of a missing library rejects the whole plugin
     # in silence. The group keeps the compiler's own strong stubs out.
-    set(VD_CORE_STUBS SceNet SceNetCtl SceIofilemgr SceLibKernel SceKernelThreadMgr SceKernelModulemgr SceProcessmgr SceSysmem SceRtc SceAppMgr SceSysmodule)
+    set(VD_CORE_STUBS SceNet SceIofilemgr SceLibKernel SceKernelThreadMgr SceKernelModulemgr SceSysmem SceAppMgr)
     list(TRANSFORM VD_CORE_STUBS APPEND _stub_weak)
-    target_link_libraries(vitadrop_core PRIVATE -Wl,--start-group pthread m c "${MBED}/lib/libmbedtls.a" "${MBED}/lib/libmbedx509.a" "${MBED}/lib/libmbedcrypto.a" ${VD_CORE_STUBS} -Wl,--end-group)
+    target_link_libraries(vitadrop_core PRIVATE -Wl,--start-group c ${VD_CORE_STUBS} -Wl,--end-group)
     # vita.cmake keeps the flags of the previous call (the app is a safe SELF).
     set(VITA_MAKE_FSELF_FLAGS "")
     vita_create_self(vitadrop_core.suprx vitadrop_core UNSAFE CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/core_exports.yml")
     add_dependencies(VitaDrop.vpk-vpk vitadrop_core.suprx-self)
-    set(VD_TARGETS VitaDrop vitadrop_core)
+    set(VD_TARGETS VitaDrop)
 else()
     set(MBED "${DEPS_DIR}/mbedtls-host")
-    add_executable(VitaDrop src/main_host.c src/core_supervisor.c ${VD_CORE_SOURCES})
+    add_executable(VitaDrop src/main_host.c ${VD_CORE_SOURCES})
     set_target_properties(VitaDrop PROPERTIES OUTPUT_NAME vitadrop-host)
     find_package(Threads REQUIRED)
     target_link_libraries(VitaDrop PRIVATE Threads::Threads)

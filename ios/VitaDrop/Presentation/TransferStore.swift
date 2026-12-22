@@ -29,6 +29,7 @@ final class TransferStore {
     private var automaticTries = 0
     private static let triesLimit = 5
     private var task: Task<Void, Never>?
+    private var doorbell: Task<Void, Never>?
     private let folder: URL
     private var recordURL: URL { folder.appendingPathComponent("transfer.json") }
 
@@ -73,9 +74,61 @@ final class TransferStore {
         }
     }
 
+    /// Something is waiting and the Vita is not serving: ask the plugin on its
+    /// home screen to open VitaDrop there. Bonjour then finds it as usual.
+    private func watchDoorbell() {
+        doorbell?.cancel()
+        guard device != nil else { return }
+        doorbell = Task {
+            // Bonjour first: with the app already open there is nothing to ring.
+            try? await Task.sleep(for: .seconds(2))
+            while !Task.isCancelled {
+                var pause = 10
+                if !vitaNearby, !working, automaticTries < Self.triesLimit, hasQueued, let device {
+                    let answer = await VitaDoorbell.ring(host: device.host, token: device.token)
+                    guard !Task.isCancelled else { return }
+                    if !vitaNearby, !working {
+                        switch answer {
+                        case .opening:
+                            automaticTries += 1
+                            announce("Abrindo o VitaDrop no Vita…")
+                            await waitForApp(device)
+                        case .busy: announce("Na fila. Há outro app aberto no Vita; o envio continua quando você sair dele.")
+                        case .failed:
+                            automaticTries += 1
+                            announce("Na fila. O Vita não conseguiu abrir o VitaDrop; abra-o por lá.")
+                        case .silent: break
+                        }
+                    }
+                }
+                try? await Task.sleep(for: .seconds(pause))
+            }
+        }
+    }
+
+    /// Bonjour usually reports the app first; some routers drop it, so the
+    /// saved address is tried as well.
+    private func waitForApp(_ device: PairedDevice) async {
+        for _ in 0..<10 {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, !vitaNearby, !working else { return }
+            let report = await LocalNetworkProbe.check(host: device.host, port: device.port, seconds: 2)
+            guard !Task.isCancelled, !vitaNearby, !working, self.device == device else { return }
+            if report.connected { arrived(); return }
+        }
+    }
+
+    private var recordQueued: Bool { record.map { $0.queued == true && !$0.complete } ?? false }
+    private var hasQueued: Bool { recordQueued || queue?.firstQueued != nil }
+    private func announce(_ text: String) {
+        if recordQueued { message = text }
+        if queue?.firstQueued != nil { queue?.message = text }
+    }
+
     /// The Vita went away mid-way: forget it and look again shortly.
     private func lostContact() {
         vitaNearby = false
+        watchDoorbell()
         Task {
             try? await Task.sleep(for: .seconds(5))
             if !working && !vitaNearby { startLocating() }
@@ -95,6 +148,7 @@ final class TransferStore {
         checks = [:]
         // An empty network reports nothing, so start from "not seen yet".
         vitaNearby = false
+        watchDoorbell()
         guard let fingerprint = device?.fingerprint else { locator.stop(); return }
         locator.start(fingerprint: fingerprint) { [weak self] sighting in
             self?.adopt(sighting)
@@ -281,7 +335,7 @@ final class TransferStore {
             defer { isBusy = false }
             do {
                 if !seen {
-                    let report = await LocalNetworkProbe.check(host: device.host, port: device.port)
+                    let report = await LocalNetworkProbe.check(host: device.host, port: device.port, seconds: 4)
                     try Task.checkCancellation()
                     if !report.connected { throw URLError(.cannotConnectToHost) }
                 }

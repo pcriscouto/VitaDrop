@@ -25,8 +25,6 @@ enum TransferError: LocalizedError {
         case .denied(let reason):
             switch reason {
             case "session_required": return "O acesso deste iPhone foi revogado no Vita. Abra o VitaDrop no Vita e autorize com X."
-            case "confirmation_unavailable": return "O acesso foi revogado. Abra o VitaDrop no Vita para autorizar este iPhone com X."
-            case "pair_in_app": return "Para parear, abra o VitaDrop no Vita e escaneie o QR Code exibido."
             case "pairing_required": return "O Vita não reconhece este pareamento. Reconecte por QR."
             case "pairing_code_invalid": return "O código do Vita expirou. Gere outro QR e tente novamente."
             case "confirmation_expired": return "O prazo para confirmar no Vita expirou. Tente novamente e pressione X."

@@ -34,28 +34,7 @@ static int tracked(const char *op, int value) {
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
 #include <psp2/sysmodule.h>
-#ifndef VD_NET_SHARED
 static unsigned char net_memory[1024 * 1024] __attribute__((aligned(64)));
-#endif
-#ifdef VD_NET_SHARED
-#include <psp2/kernel/modulemgr.h>
-/* SceNet imports are weak in the core: until SceShell loads the library, the
- * functions do not exist and must not be called. */
-static bool shell_has_net(void) {
-  static SceUID ids[256];
-  SceSize count = sizeof ids / sizeof *ids;
-  if (sceKernelGetModuleList(0xFF, ids, &count) < 0)
-    return false;
-  for (SceSize i = 0; i < count && i < sizeof ids / sizeof *ids; i++) {
-    static SceKernelModuleInfo info;
-    memset(&info, 0, sizeof info);
-    info.size = sizeof info;
-    if (sceKernelGetModuleInfo(ids[i], &info) >= 0 && !strcmp(info.module_name, "SceLibNetCtl"))
-      return true;
-  }
-  return false;
-}
-#endif
 struct VDDirectory { int fd; };
 VDDirectory *vd_directory_open(const char *path) {
   int fd = sceIoDopen(path);
@@ -184,23 +163,6 @@ int vd_network_init(void) {
   static bool initialized = false;
   if (initialized)
     return 0;
-#ifdef VD_NET_SHARED
-  /* Inside SceShell the network belongs to the system. Starting it here, with
-   * our memory, could leave the console without Wi-Fi: only wait for it. */
-  if (!shell_has_net())
-    return tracked("biblioteca de rede ainda nao carregada", -1);
-  int state = 0, status = sceNetCtlInetGetState(&state);
-  if (status < 0)
-    return tracked("SceNetCtl do sistema", status);
-  if (state != SCE_NETCTL_STATE_CONNECTED)
-    return tracked("Wi-Fi ainda nao conectado", -1);
-  int probe = sceNetSocket("VitaDropProbe", SCE_NET_AF_INET, SCE_NET_SOCK_STREAM, 0);
-  if (probe < 0)
-    return tracked("SceNet do sistema", probe);
-  sceNetSocketClose(probe);
-  initialized = true;
-  return 0;
-#else
   sceSysmoduleLoadModule(SCE_SYSMODULE_NET);
   SceNetInitParam param = {net_memory, sizeof net_memory, 0};
   int ret = sceNetInit(&param);
@@ -221,7 +183,6 @@ int vd_network_init(void) {
   }
   initialized = true;
   return 0;
-#endif
 }
 int vd_ip_address(char out[16]) {
   SceNetCtlInfo i;

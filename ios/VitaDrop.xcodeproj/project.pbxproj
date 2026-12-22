@@ -20,6 +20,7 @@
 		5C5894FA0E4F04F63F091CAE /* TrashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C8AA14302194BFC7C1309E /* TrashView.swift */; };
 		7004D0BD31F5C1FE2DC5FE58 /* BatchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962A2CE00A97569E62778A23 /* BatchViewModel.swift */; };
 		77A9EE146B8A0C6F29A7FF95 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E353C6583ED5D0214449B5F /* ContentView.swift */; };
+		7BA1ABAB727D21B2D6A13ADF /* VitaDoorbell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FA240D59E4BB2DFA950ECF4 /* VitaDoorbell.swift */; };
 		8F652D5FBB4C5417F9DB29F9 /* LocalFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */; };
 		90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */; };
 		99253CA7F9975B02D4CBE294 /* RemoteTreeOperation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */; };
@@ -70,6 +71,7 @@
 		4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDirectory.swift; sourceTree = "<group>"; };
 		52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DestinationPicker.swift; sourceTree = "<group>"; };
 		540D239BA35A48A01BBAB888 /* VitaDropUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VitaDropUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5FA240D59E4BB2DFA950ECF4 /* VitaDoorbell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaDoorbell.swift; sourceTree = "<group>"; };
 		6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkProbe.swift; sourceTree = "<group>"; };
 		7599A2FD13411F4C6FBBFE00 /* LocateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocateView.swift; sourceTree = "<group>"; };
 		7C470A828FFDF3DE07BA4903 /* VitaDropApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaDropApp.swift; sourceTree = "<group>"; };
@@ -211,6 +213,7 @@
 				4756FCC509A28DDF8953F2FA /* LocalFileImporter.swift */,
 				6354B52B075CA3154822E6FC /* LocalNetworkProbe.swift */,
 				AC24293E098A52D77483DCDE /* TransferClient.swift */,
+				5FA240D59E4BB2DFA950ECF4 /* VitaDoorbell.swift */,
 				2290A25E02AAE8CA53ED0A5A /* VitaLocator.swift */,
 			);
 			path = Infrastructure;
@@ -357,6 +360,7 @@
 				D836BF9B2E5DEC9BD8F72E89 /* TransferRecord.swift in Sources */,
 				DCA7CEA9D3D5E6EA6054D0BD /* TransferStore.swift in Sources */,
 				5C5894FA0E4F04F63F091CAE /* TrashView.swift in Sources */,
+				7BA1ABAB727D21B2D6A13ADF /* VitaDoorbell.swift in Sources */,
 				90886FC58723441530FF78F8 /* VitaDropApp.swift in Sources */,
 				A7853D77B7B3D6D458492C4F /* VitaLocator.swift in Sources */,
 			);
@@ -429,7 +433,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 120;
+				CURRENT_PROJECT_VERSION = 130;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -450,7 +454,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -497,7 +501,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 120;
+				CURRENT_PROJECT_VERSION = 130;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -512,7 +516,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

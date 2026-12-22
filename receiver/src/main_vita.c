@@ -374,11 +374,12 @@ static void draw_welcome(const Snapshot *v) {
   draw_qr_panel(v);
 }
 
+#define VISIT_MS 60000
 typedef enum { CORE_ABSENT, CORE_BLOCKED, CORE_ALLOWED, CORE_ACTIVE } CoreState;
-static CoreState core_state(bool yielded) {
-  if (yielded) return CORE_ACTIVE;
+static CoreState core_state(void) {
+  if (core_link_ready()) return CORE_ACTIVE;
   if (vd_file_type("ur0:tai/vitadrop_core.suprx") != 2 && vd_file_type("ux0:tai/vitadrop_core.suprx") != 2) return CORE_ABSENT;
-  return core_link_armed("ux0:data/VitaDrop") ? CORE_ALLOWED : CORE_BLOCKED;
+  return core_link_armed() ? CORE_ALLOWED : CORE_BLOCKED;
 }
 static void draw_session(const Snapshot *v, uint64_t free_bytes, CoreState core) {
   int x = CARD_X + 40;
@@ -402,13 +403,13 @@ static void draw_session(const Snapshot *v, uint64_t free_bytes, CoreState core)
     fit(line, sizeof line, v->message, 0.8f, 780);
     text(x, 440, AQUA, 0.8f, line);
   } else if (core == CORE_BLOCKED) {
-    text(x, 440, WARN, 0.8f, "Segundo plano desligado por segurança. Aperte triângulo para permitir uma tentativa.");
+    text(x, 440, WARN, 0.8f, "A campainha está desligada por segurança. Aperte triângulo para permitir uma tentativa.");
   } else if (core == CORE_ALLOWED) {
-    text(x, 440, AQUA, 0.8f, "Segundo plano liberado: começa um minuto depois de religar o Vita.");
+    text(x, 440, AQUA, 0.8f, "Campainha liberada: desligue e ligue o Vita para ela começar.");
   } else if (core == CORE_ACTIVE) {
-    text(x, 440, AQUA, 0.8f, "Segundo plano ativo: pode fechar o app, o Vita continua recebendo.");
+    text(x, 440, AQUA, 0.8f, "Campainha ativa: pode sair do app. O iPhone abre o VitaDrop quando for enviar.");
   } else {
-    text(x, 440, MUTED, 0.8f, "Para receber com o app fechado, instale o vitadrop_core.suprx (veja o tutorial).");
+    text(x, 440, MUTED, 0.8f, "Para o iPhone abrir este app sozinho, instale o vitadrop_core.suprx (veja o tutorial).");
   }
 }
 
@@ -587,30 +588,16 @@ int main(void) {
   Meter meter = {0}, check = {0};
   StartupDiagnostic diagnostic = {"Inicializando", "-", 0, 0};
   Mdns *mdns = NULL;
-  /* The background core holds the port while the app is closed. Ask it to
-   * step aside and give it a moment to finish; without a core, go on. */
   sceIoMkdir("ux0:data", 0777);
-  sceIoMkdir("ux0:data/VitaDrop", 0777);
-  core_link_claim("ux0:data/VitaDrop");
-  bool core = false, handed_over = false;
+  sceIoMkdir(CORE_DATA, 0777);
   CoreState plugin = CORE_ABSENT;
   uint64_t next_plugin_check = 0;
-  CoreLinkWait core_wait = {0};
-  uint64_t next_heartbeat = vd_now_ms() + CORE_LINK_HEARTBEAT_MS;
+  /* Opened by the iPhone, not by a person: leave by itself when done. Any
+   * button means someone is here, and the app stays. */
+  bool visiting = core_link_take_ring();
+  uint64_t leave_at = vd_now_ms() + VISIT_MS;
   while (!quit) {
-    if (vd_now_ms() >= next_heartbeat) {
-      next_heartbeat = vd_now_ms() + CORE_LINK_HEARTBEAT_MS;
-      core_link_claim("ux0:data/VitaDrop");
-      if (!core) core = core_link_yielded("ux0:data/VitaDrop");
-    }
-    if (!handed_over) {
-      /* Two servers on one folder could damage a transfer: wait for the core. */
-      handed_over = !core_link_must_wait("ux0:data/VitaDrop", &core_wait, vd_now_ms());
-      core = core_link_yielded("ux0:data/VitaDrop");
-      diagnostic = (StartupDiagnostic){core_wait.finishing ? "Terminando um envio em segundo plano"
-                                                           : "Assumindo a conexao", "-", 0, 0};
-    }
-    if (handed_over && !server && vd_now_ms() >= next_boot_attempt) {
+    if (!server && vd_now_ms() >= next_boot_attempt) {
       next_boot_attempt = vd_now_ms() + 1000;
       vd_error_reset();
       int result = vd_network_init();
@@ -655,6 +642,12 @@ int main(void) {
       pthread_join(move_thread, NULL);
       move_joinable = false;
     }
+    if (pressed) visiting = false;
+    if (visiting) {
+      if (server && (!server_idle(server) || view.phase == VD_PAIR_REQUEST || view.phase == VD_SESSION_REQUEST))
+        leave_at = vd_now_ms() + VISIT_MS;
+      if (vd_now_ms() >= leave_at) quit = true;
+    }
     if ((pressed & SCE_CTRL_START) && !atomic_load(&move_job.active))
       quit = true;
     if (!server && (pressed & SCE_CTRL_SQUARE))
@@ -697,7 +690,7 @@ int main(void) {
         }
       } else if (!atomic_load(&move_job.active)) {
         if ((pressed & SCE_CTRL_TRIANGLE) && plugin == CORE_BLOCKED && view.phase == VD_READY) {
-          core_link_arm("ux0:data/VitaDrop", true);
+          core_link_arm();
           next_plugin_check = 0;
         }
         if (pressed & SCE_CTRL_CROSS) server_decide(server, true);
@@ -715,8 +708,9 @@ int main(void) {
       if (vd_now_ms() >= next_network_check) {
         next_network_check = vd_now_ms() + 2000;
         char current[16];
+        /* Sleep and the PS button can kill the listening socket too. */
         if (vd_ip_address(current) == 0 && strcmp(current, "0.0.0.0") &&
-            strcmp(current, view.ip) && server_idle(server) && !move_joinable && !folder_menu) {
+            (strcmp(current, view.ip) || server_listener_lost(server)) && server_idle(server) && !move_joinable && !folder_menu) {
           mdns_stop(mdns);
           mdns = NULL;
           server_stop(server);
@@ -735,7 +729,8 @@ int main(void) {
     uint64_t now = vd_now_ms();
     if (now >= next_plugin_check) {
       next_plugin_check = now + 5000;
-      plugin = core_state(core);
+      plugin = core_state();
+      if (!visiting) core_link_take_ring(); /* a ring that found the app open */
     }
     if (now >= next_space_check) {
       /* Cheap device query; refreshed slowly so it never competes with I/O. */
@@ -797,13 +792,19 @@ int main(void) {
         else fx = chip(fx, fy, GLYPH_SQUARE, "Novo código QR", false);
         if (view.session_active) fx = chip(fx, fy, GLYPH_CIRCLE, "Revogar acesso", false);
         if (view.session_active && plugin == CORE_BLOCKED && view.phase == VD_READY)
-          chip(fx, fy, GLYPH_TRIANGLE, "Permitir segundo plano", false);
+          chip(fx, fy, GLYPH_TRIANGLE, "Permitir campainha", false);
       }
     } else {
       draw_boot(&diagnostic, ip, now);
       chip(fx, fy, GLYPH_SQUARE, "Tentar de novo", true);
     }
     int sw = width(0.75f, "Sair") + 84;
+    if (visiting && leave_at - now < VISIT_MS - 3000 && !request) {
+      char line[80];
+      snprintf(line, sizeof line, "Fecha em %u s. Aperte um botão para manter.",
+               leave_at > now ? (unsigned)((leave_at - now + 999) / 1000) : 0);
+      text_right(920 - sw - 16, fy + 23, AQUA, 0.75f, line);
+    }
     rounded(920 - sw, fy, sw, 34, 17, GLASS_HI);
     rounded(920 - sw + 8, fy + 7, 56, 20, 10, RGBA8(255, 255, 255, 60));
     bold_center(920 - sw + 36, fy + 22, TEXT, 0.6f, "START");
@@ -826,7 +827,6 @@ int main(void) {
   if (font)
     vita2d_free_pgf(font);
   vita2d_fini();
-  core_link_release("ux0:data/VitaDrop"); /* the core takes the port back */
   sceKernelExitProcess(0);
   return 0;
 }

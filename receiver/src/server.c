@@ -35,7 +35,7 @@ struct Server {
   pthread_mutex_t lock, operations;
   Snapshot view;
   int listener, active_socket, decision;
-  bool stop, auto_confirm, headless, listener_lost;
+  bool stop, auto_confirm, listener_lost;
   uint16_t port;
   uint64_t pair_lifetime_ms;
   char fingerprint[65], secret[65], token[65];
@@ -259,7 +259,7 @@ static int token_journal(Server *s, const char *next) {
   return result || vd_sync_dir(s->storage.base) < 0 ? -1 : 0;
 }
 /* Trust is the X pressed on the Vita, kept on the card so the iPhone is not
- * asked again on every launch or by the background core. It is bound to the
+ * asked again on every launch, and the doorbell plugin uses it as its key. It is bound to the
  * current token by its digest: a new pairing or a revocation ends it. */
 static void token_digest(const char *token, char out[65]) {
   unsigned char digest[32];
@@ -297,7 +297,7 @@ static void set_trust_locked(Server *s, bool trusted) {
 }
 int server_refresh_pair(Server *s) {
   pthread_mutex_lock(&s->lock);
-  int r = s->active_socket < 0 && !s->headless ? refresh_locked(s) : -1;
+  int r = s->active_socket < 0 ? refresh_locked(s) : -1;
   pthread_mutex_unlock(&s->lock);
   return r;
 }
@@ -339,7 +339,6 @@ Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
   s->active_socket = -1;
   s->port = port;
   s->auto_confirm = auto_confirm;
-  s->headless = o->headless;
   s->pair_lifetime_ms = auto_confirm && test_pair_lifetime_ms
                             ? test_pair_lifetime_ms
                             : PAIR_LIFETIME_MS;
@@ -361,7 +360,6 @@ Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
   s->view.paired = valid_hex(s->token, 64);
   if (trust_load(s))
     set_trust_locked(s, true);
-  s->view.headless = s->headless;
   memcpy(s->view.fingerprint, s->fingerprint, sizeof s->fingerprint);
   snprintf(s->view.ip, sizeof s->view.ip, "%s", display_ip);
   s->view.phase = VD_READY;
@@ -369,7 +367,7 @@ Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
   stage = "Servidor HTTPS";
   vd_error_reset();
   // Use the current Vita Wi-Fi address for the explicit-address fallback.
-  const char *listen_ip = auto_confirm || s->headless ? bind_ip : display_ip;
+  const char *listen_ip = auto_confirm ? bind_ip : display_ip;
   if ((s->listener = vd_listen(listen_ip, port, &s->port)) < 0) {
     result = s->listener;
     goto fail;
@@ -377,7 +375,7 @@ Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
   s->view.port = s->port;
   storage_set_hash_observer(hash_progress, s);
   stage = "Geracao QR";
-  if (!s->headless && (result = refresh_locked(s)) < 0)
+  if ((result = refresh_locked(s)) < 0)
     goto fail;
   if (diagnostic)
     *diagnostic = (StartupDiagnostic){"Pronto", "-", 0, 0};
@@ -432,13 +430,10 @@ void server_decide(Server *s, bool yes) {
   }
   pthread_mutex_unlock(&s->lock);
 }
-#define CONFIRMATION_UNAVAILABLE 2
 static int confirmation(Server *s, Phase p, const char *msg,
                          const Transfer *t) {
   if (s->auto_confirm)
     return 1;
-  if (s->headless)
-    return CONFIRMATION_UNAVAILABLE;
   uint64_t until = vd_now_ms() + CONFIRMATION_LIFETIME_MS;
   pthread_mutex_lock(&s->lock);
   s->decision = 0;
@@ -543,9 +538,8 @@ static void result(Connection *c, int code, const Transfer *t) {
   }
 }
 static void reject_confirmation(Connection *c, int decision) {
-  response(c, 403, decision == CONFIRMATION_UNAVAILABLE ? "{\"error\":\"confirmation_unavailable\"}"
-                   : decision < 0 ? "{\"error\":\"confirmation_rejected\"}"
-                                  : "{\"error\":\"confirmation_expired\"}");
+  response(c, 403, decision < 0 ? "{\"error\":\"confirmation_rejected\"}"
+                             : "{\"error\":\"confirmation_expired\"}");
 }
 static bool copy_header(char *dst, size_t cap, const char *value) {
   if (*dst || strlen(value) >= cap || !*value)
@@ -627,10 +621,6 @@ static int request(Connection *c, Request *r) {
 static void handle_pair(Server *s, Connection *c, Request *r) {
   if (strcmp(r->method, "POST") || r->length) {
     result(c, 400, NULL);
-    return;
-  }
-  if (s->headless) {
-    response(c, 403, "{\"error\":\"pair_in_app\"}");
     return;
   }
   pthread_mutex_lock(&s->lock);
@@ -919,8 +909,7 @@ static void handle(Server *s, Connection *c, Request *r) {
     return;
   }
   bool v2 = !strncmp(r->path, "/v2/", 4);
-  // The older v1 asked on screen per file; without a screen, trust decides.
-  if ((v2 || s->headless) && !session_active(s)) {
+  if (v2 && !session_active(s)) {
     response(c, 403, "{\"error\":\"session_required\"}");
     return;
   }
@@ -1208,18 +1197,6 @@ void server_run(Server *s) {
     }
     pthread_mutex_unlock(&s->lock);
   }
-}
-bool server_stop_if_idle(Server *s) {
-  pthread_mutex_lock(&s->lock);
-  bool idle = s->active_socket < 0;
-  if (idle) {
-    s->stop = true;
-    int l = s->listener;
-    s->listener = -1;
-    vd_socket_close(l);
-  }
-  pthread_mutex_unlock(&s->lock);
-  return idle;
 }
 void server_stop(Server *s) {
   pthread_mutex_lock(&s->lock);

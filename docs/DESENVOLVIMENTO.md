@@ -39,7 +39,8 @@ scripts/vita-preview.sh                                              # PNG de ca
 
 - **Receptor no Mac:** roda em loopback, numa pasta temporária. Cobre pareamento, confiança e revogação, limites, queda no meio de um bloco, reinício, journal corrompido, hash calculado durante o recebimento (inclusive com o estado ausente ou danificado), cache de hash, mover, copiar e apagar. Cobre também a lixeira. Roda com `-DVD_SANITIZE=ON` (ASan/UBSan) e com ThreadSanitizer.
 - **Cliente Swift:** usa a implementação Swift real contra o receptor do Mac, com interrupção, retomada, lixeira, fila com o Vita ausente e conferência independente do SHA-256.
-- **Núcleo no Mac:** `vitadrop-host --core --port N --mdns-port N` roda o supervisor real. O teste cobre a troca com o app no meio de um bloco, o app que trava, a revogação e pacotes mDNS malformados. Com `--ip <IP da rede> --mdns-port 5353`, dá para vê-lo com `dns-sd -B _vitadrop._tcp`. Não prova memória nem estabilidade dentro do SceShell; isso só o console mostra.
+- **Campainha no Mac:** `vitadrop-host --doorbell N` roda o mesmo protocolo do plugin. O teste cobre desafio repetido, estranho, app ocupado, toque duplo, revogação e pacotes malformados. Abrir o app de verdade só o console mostra.
+- **Descoberta no Mac:** com `--auto-confirm --ip <IP da rede> --mdns-port 5353`, dá para ver o receptor com `dns-sd -B _vitadrop._tcp`. O teste cobre pacotes mDNS malformados.
 - **Prévias:** `vita-preview.sh` compila a interface do Vita sobre um substituto do `vita2d` e desenha cada estado em `build/vita-preview/`. A prova final é sempre o console.
 
 ## Protocolo (resumo)
@@ -47,10 +48,10 @@ scripts/vita-preview.sh                                              # PNG de ca
 - **Pareamento:** o QR traz endereço, porta, impressão digital SHA-256 do certificado e um segredo de uso único. O iPhone fixa o certificado e troca o segredo por um token guardado no Keychain, depois que alguém aperta ✕ no Vita.
 - **Confiança (`/v2/session`):** o ✕ do pareamento autoriza o iPhone e fica gravado em `trust.state`, preso ao resumo do token atual. `DELETE` ou ○ no Vita revoga, também de forma persistente; depois disso, `POST` pede ✕ de novo.
 - **Descoberta:** o receptor anuncia `_vitadrop._tcp` por mDNS, com a impressão digital do certificado em `fp` e o endereço em `at`. O `at` muda o registro TXT quando o endereço muda; sem isso, o iOS não avisa o app. O iPhone só aceita o anúncio com a impressão do Vita pareado e só troca o endereço salvo depois que o console prova ter o certificado.
-- **Núcleo em segundo plano (`vitadrop_core.suprx`):** `core_supervisor.c` roda o mesmo servidor sem tela, dentro do SceShell. Não pareia (`pair_in_app`) nem pede ✕ (`confirmation_unavailable`). Também não inicia a rede: espera a do sistema, para não tomar o lugar dela.
-- **Carga do núcleo:** a tela inicial carrega os plugins antes da biblioteca de rede. Por isso todas as importações são opcionais (`_stub_weak`); uma única rígida faz o sistema recusar o plugin sem avisar. `scripts/check-core-imports.py` confere isso a cada build. A biblioteca C é iniciada na thread do próprio núcleo, porque guarda estado num espaço por thread que outros plugins também usam. A primeira linha do `core.log` é gravada antes de tudo: sem ela, o plugin não foi carregado.
-- **Trava de partida:** o núcleo apaga `core.armed` antes de qualquer outra coisa e antes de abrir a rede, e só o recria depois de 90 s sem falha. Sem o arquivo, `module_start` encerra na hora. Assim, uma falha custa no máximo uma partida do console. O `core.log` tem uma linha antes de cada passo; a última indica onde parou.
-- **Troca entre app e núcleo:** os dois dividem porta, identidade e pasta, então só um atende por vez. O app mantém um sinal em `core.pause`. O núcleo termina o pedido em curso (avisando em `core.busy`), fecha a porta e grava `core.yielded`; só então o app atende. O núcleo retoma quando o app fecha ou fica 20 s sem sinal.
+- **Campainha (`vitadrop_core.suprx`):** `main_doorbell.c` roda no SceShell e ouve UDP na porta 8089. O iPhone pede um desafio e responde com um HMAC-SHA256 dele; a chave é o conteúdo de `trust.state`. O plugin então abre o app com `sceAppMgrLaunchAppByUri` e grava `core.rung`, para o app saber que deve se fechar sozinho. Com outro app aberto, responde "ocupado". Não abre duas vezes em menos de 30 s: um segundo pedido durante a abertura a derruba e pode levar o sistema junto. Protocolo em `domain/doorbell.h`.
+- **Por que não receber no plugin:** o SceShell tem cerca de 50 MB para tudo e quase nada livre. Até a 1.32 o plugin era o receptor inteiro, com mais de 1 MB. A 1.31 impediu o console de ligar, e a 1.32 desistiu por falta de memória. O plugin atual não usa heap nem estado da biblioteca C, e o build falha se ele passar de 64 KB.
+- **Carga do plugin:** a tela inicial carrega os plugins antes da biblioteca de rede. Por isso todas as importações são opcionais (`_stub_weak`); uma única rígida faz o sistema recusar o plugin sem avisar. `scripts/check-core-imports.py` confere isso a cada build. A primeira linha do `core.log` é gravada antes de tudo: sem ela, o plugin não foi carregado.
+- **Trava de partida:** o plugin apaga `core.armed` antes de qualquer outra coisa e só o recria depois de 30 s ouvindo sem falha. Sem o arquivo, `module_start` encerra na hora. Assim, uma falha custa no máximo uma partida do console. `core.ready` diz ao app que a campainha está ouvindo nesta partida.
 - **Transferência (`/v2/transfers/<id>`):**
   - `PUT` declara nome, tamanho, SHA-256 e destino.
   - `PUT .../data` envia blocos de até `block_max` bytes (32 MiB). Receptores antigos aceitam 4 MiB.
@@ -62,6 +63,6 @@ scripts/vita-preview.sh                                              # PNG de ca
 ## Desempenho no Vita
 
 - **TLS:** a cifra ChaCha20-Poly1305 é a preferida, porque o Cortex-A9 não tem instruções de AES.
-- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB (64 KiB no núcleo) e calcula o hash.
-- **CPU:** fica a 444 MHz com o app aberto. O núcleo não muda a frequência, então deve ser mais lento. Barramento e GPU continuam no padrão, porque subi-los causou travamento da GPU num Vita Slim.
+- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB e calcula o hash.
+- **CPU:** fica a 444 MHz com o app aberto. Barramento e GPU continuam no padrão, porque subi-los causou travamento da GPU num Vita Slim.
 - **Medida real:** cerca de 2,2 MB/s num Vita Slim com iPhone 15 Pro Max.
