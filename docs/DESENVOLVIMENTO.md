@@ -48,6 +48,7 @@ scripts/vita-preview.sh                                              # PNG de ca
 - **Confiança (`/v2/session`):** o ✕ do pareamento autoriza o iPhone e fica gravado em `trust.state`, preso ao resumo do token atual. `DELETE` ou ○ no Vita revoga, também de forma persistente; depois disso, `POST` pede ✕ de novo.
 - **Descoberta:** o receptor anuncia `_vitadrop._tcp` por mDNS, com a impressão digital do certificado em `fp` e o endereço em `at`. O `at` muda o registro TXT quando o endereço muda; sem isso, o iOS não avisa o app. O iPhone só aceita o anúncio com a impressão do Vita pareado e só troca o endereço salvo depois que o console prova ter o certificado.
 - **Núcleo em segundo plano (`vitadrop_core.suprx`):** `core_supervisor.c` roda o mesmo servidor sem tela, dentro do SceShell. Não pareia (`pair_in_app`) nem pede ✕ (`confirmation_unavailable`). Também não inicia a rede: espera a do sistema, para não tomar o lugar dela.
+- **Carga do núcleo:** a tela inicial carrega os plugins antes da biblioteca de rede. Por isso todas as importações são opcionais (`_stub_weak`); uma única rígida faz o sistema recusar o plugin sem avisar. `scripts/check-core-imports.py` confere isso a cada build. A biblioteca C é iniciada na thread do próprio núcleo, porque guarda estado num espaço por thread que outros plugins também usam. A primeira linha do `core.log` é gravada antes de tudo: sem ela, o plugin não foi carregado.
 - **Troca entre app e núcleo:** os dois dividem porta, identidade e pasta, então só um atende por vez. O app mantém um sinal em `core.pause`. O núcleo termina o pedido em curso (avisando em `core.busy`), fecha a porta e grava `core.yielded`; só então o app atende. O núcleo retoma quando o app fecha ou fica 20 s sem sinal.
 - **Transferência (`/v2/transfers/<id>`):**
   - `PUT` declara nome, tamanho, SHA-256 e destino.
@@ -60,6 +61,6 @@ scripts/vita-preview.sh                                              # PNG de ca
 ## Desempenho no Vita
 
 - **TLS:** a cifra ChaCha20-Poly1305 é a preferida, porque o Cortex-A9 não tem instruções de AES.
-- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB (256 KiB no núcleo) e calcula o hash.
+- **Recepção:** uma thread decifra os dados enquanto outra grava no cartão em blocos de 1 MiB (128 KiB no núcleo) e calcula o hash.
 - **CPU:** fica a 444 MHz com o app aberto. O núcleo não muda a frequência, então deve ser mais lento. Barramento e GPU continuam no padrão, porque subi-los causou travamento da GPU num Vita Slim.
 - **Medida real:** cerca de 2,2 MB/s num Vita Slim com iPhone 15 Pro Max.

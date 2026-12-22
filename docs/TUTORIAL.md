@@ -102,7 +102,7 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
 | O endereço do Vita mudou | O iPhone procura o Vita sozinho pela rede. Se o cartão ficar em *Procurando na rede…*, toque em **Reconectar por QR**. |
 | O envio parou no meio | Se aparecer *Na fila*, ele continua sozinho de onde parou quando o Vita voltar. Se não, toque em **Retomar envio**. |
 | O Vita apagou a tela durante um envio longo | O VitaDrop impede a suspensão automática enquanto está aberto. Mantenha o app em primeiro plano. |
-| O plugin não recebe | Veja `ux0:data/VitaDrop/core.log` no VitaShell. *Memória insuficiente* quer dizer que ele se desativou; *sem iPhone pareado* pede o pareamento pelo app. |
+| O plugin não recebe | Veja `ux0:data/VitaDrop/core.log` no VitaShell. Se o arquivo não existir, o plugin não foi carregado: confira a linha no `config.txt`. *Memória insuficiente* quer dizer que ele se desativou; *sem iPhone pareado* pede o pareamento pelo app. |
 | "O acesso foi revogado" | Abra o VitaDrop no Vita, envie de novo e aperte ✕. |
 | Pouco espaço | O topo da tela do Vita mostra o espaço livre. O envio é recusado antes de começar se não couber. Esvazie a lixeira em **Explorar** para liberar espaço. |
 

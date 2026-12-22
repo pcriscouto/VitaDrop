@@ -16,14 +16,21 @@ if(VD_VITA)
     target_link_libraries(VitaDrop PRIVATE vita2d png z SceGxm_stub SceDisplay_stub ScePgf_stub SceSysmodule_stub SceCommonDialog_stub SceAppMgr_stub SceCtrl_stub SceNet_stub SceNetCtl_stub SceIofilemgr_stub SceLibKernel_stub SceProcessmgr_stub SceSysmem_stub ScePower_stub pthread m)
     vita_create_self(VitaDrop.self VitaDrop)
     # The background core ships inside the VPK so it can be copied to ur0:tai.
-    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.30 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
+    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.31 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
 
     # VitaDrop Core: a SceShell user plugin with no screen and smaller buffers.
     add_executable(vitadrop_core src/main_core.c src/core_supervisor.c ${VD_CORE_SOURCES})
-    target_compile_definitions(vitadrop_core PRIVATE VD_PIPE_CHUNK=262144u VD_HASH_CHUNK=262144u VD_NET_SHARED)
+    target_compile_definitions(vitadrop_core PRIVATE VD_PIPE_CHUNK=131072u VD_HASH_CHUNK=131072u VD_NET_SHARED)
     target_link_options(vitadrop_core PRIVATE -nostartfiles)
-    target_link_libraries(vitadrop_core PRIVATE SceSysmodule_stub SceAppMgr_stub SceNet_stub SceNetCtl_stub SceIofilemgr_stub SceLibKernel_stub SceKernelThreadMgr_stub SceProcessmgr_stub SceSysmem_stub ScePower_stub pthread m)
-    vita_create_self(vitadrop_core.suprx vitadrop_core CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/core_exports.yml")
+    # Weak imports, and none but these: SceShell starts plugins before it loads
+    # SceNet, and a strong import of a missing library rejects the whole plugin
+    # in silence. The group keeps the compiler's own strong stubs out.
+    set(VD_CORE_STUBS SceNet SceNetCtl SceIofilemgr SceLibKernel SceKernelThreadMgr SceKernelModulemgr SceProcessmgr SceSysmem SceRtc SceAppMgr SceSysmodule)
+    list(TRANSFORM VD_CORE_STUBS APPEND _stub_weak)
+    target_link_libraries(vitadrop_core PRIVATE -Wl,--start-group pthread m c "${MBED}/lib/libmbedtls.a" "${MBED}/lib/libmbedx509.a" "${MBED}/lib/libmbedcrypto.a" ${VD_CORE_STUBS} -Wl,--end-group)
+    # vita.cmake keeps the flags of the previous call (the app is a safe SELF).
+    set(VITA_MAKE_FSELF_FLAGS "")
+    vita_create_self(vitadrop_core.suprx vitadrop_core UNSAFE CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/core_exports.yml")
     add_dependencies(VitaDrop.vpk-vpk vitadrop_core.suprx-self)
     set(VD_TARGETS VitaDrop vitadrop_core)
 else()

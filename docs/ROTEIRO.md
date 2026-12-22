@@ -6,7 +6,7 @@ Estado em 21 de dezembro de 2026. A proposta VitaDrop 2 descreve a visão; este 
 
 | Item | Estado |
 | --- | --- |
-| Servidor em segundo plano (`vitadrop_core.suprx`) | Implementado. Testado no Mac, **não testado no Vita** |
+| Servidor em segundo plano (`vitadrop_core.suprx`) | Primeira versão (1.30) recusada pelo Vita ao carregar. Corrigido na 1.31, **à espera de novo teste** |
 | Descoberta pelo nome (Bonjour) | Implementado. Testado no Mac com o código do iPhone, não testado entre Vita e iPhone |
 | Confiança persistente, revogável com ○ | Implementado e testado no Mac |
 | Fila no iPhone com o Vita desligado | Implementado. Testado no Mac com o código do iPhone: entrega sozinha quando o Vita aparece, com o app aberto |
@@ -16,7 +16,7 @@ Estado em 21 de dezembro de 2026. A proposta VitaDrop 2 descreve a visão; este 
 
 As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro que falhar.
 
-1. **Só o VPK, sem o plugin.** Parear, enviar um arquivo pequeno e um grande, fechar e abrir o app, revogar com ○ e autorizar de novo.
+1. **Só o VPK, sem o plugin. Passou em 21/12/2026** (envios, autorização e lixeira; falta conferir a revogação)**.** Parear, enviar um arquivo pequeno e um grande, fechar e abrir o app, revogar com ○ e autorizar de novo.
 2. **Plugin.** A tela inicial abre? O `core.log` mostra `servindo em …`? Se mostrar `memoria insuficiente`, o plugin desistiu e não atrapalha o sistema.
 3. **Troca de lugar.** Abrir o app durante um envio em segundo plano: ele deve esperar o bloco terminar, e o envio continuar.
 4. **App suspenso.** Com o app aberto, apertar PS e esperar 30 s. O plugin deve assumir. Se o app suspenso segurar a porta 53481, o plugin usa outra e a anuncia.
@@ -29,7 +29,7 @@ As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro
 
 | Risco | Situação e saída |
 | --- | --- |
-| Memória da tela inicial | O plugin usa cerca de 3,5 MB. Se faltar, ele se desativa. Saída: diminuir buffers ou usar um processo próprio |
+| Memória da tela inicial | O plugin usa cerca de 2,7 MB. Se faltar, ele se desativa. Saída: diminuir buffers ou usar um processo próprio |
 | Acesso permanente | O iPhone autorizado pode enviar, mover e apagar sem ✕ enquanto o Vita estiver acordado. Pastas do sistema seguem protegidas, e o que o app exclui fica 7 dias na lixeira. Mover uma pasta entre cartões ainda apaga a origem, depois de conferir a cópia |
 | Lixeira ocupa espaço | Nada some antes de 7 dias, nem com o cartão cheio. O app avisa e oferece esvaziar |
 | Relógio do Vita errado | Com data anterior a 2024, nada expira. Uma data adiantada demais pode expirar itens antes da hora |

@@ -14,6 +14,7 @@ case "$MODE" in
     "$ROOT/scripts/setup-deps.sh" vita
     cmake -S "$ROOT/receiver" -B "$ROOT/build/vita" -DVD_VITA=ON -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake"
     cmake --build "$ROOT/build/vita" --parallel 4
+    python3 "$ROOT/scripts/check-core-imports.py" "$ROOT/build/vita/vitadrop_core.velf"
     ;;
   *) echo "Usage: $0 host|vita" >&2; exit 2;;
 esac

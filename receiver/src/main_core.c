@@ -22,7 +22,7 @@
 
 /* A plugin has no crt0: newlib is started by hand, with a heap sized for
  * SceShell's budget rather than the app's. */
-int _newlib_heap_size_user = 2 * 1024 * 1024;
+int _newlib_heap_size_user = 1536 * 1024;
 void _init_vita_heap(void);
 void _init_vita_reent(void);
 void _init_vita_malloc(void);
@@ -70,22 +70,22 @@ static void tick(bool busy) {
     sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND);
 }
 
-static int core_thread(SceSize args, void *argp) {
-  (void)args;
-  (void)argp;
+/* Plain system calls only: works before the C library does, and tells a
+ * plugin that was never loaded from one that stopped on the way. */
+static void mark(const char *line, unsigned length) {
   sceIoMkdir("ux0:data", 0777);
   sceIoMkdir(BASE, 0777);
-  CoreConfig config = {.base = BASE, .bind_ip = "0.0.0.0", .fixed_ip = NULL,
-                       .port = 53481, .mdns_port = 5353, .stop = &stop_requested,
-                       .tick = tick, .log = log_line};
-  /* Let the shell finish starting Wi-Fi and its own services first. */
-  sceKernelDelayThread(5 * 1000 * 1000);
-  core_supervise(&config);
-  return sceKernelExitThread(0);
+  int fd = sceIoOpen(LOG, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0666);
+  if (fd < 0)
+    return;
+  sceIoWrite(fd, line, length);
+  sceIoClose(fd);
 }
+#define MARK(text) mark(text "\n", sizeof text)
 
-void _start() __attribute__((weak, alias("module_start")));
-int module_start(SceSize args, void *argp) {
+/* Everything runs on this thread, never on the shell's: newlib keeps its state
+ * in a thread-local slot that other plugins' copies of newlib use as well. */
+static int core_thread(SceSize args, void *argp) {
   (void)args;
   (void)argp;
   _init_vita_heap();
@@ -93,17 +93,34 @@ int module_start(SceSize args, void *argp) {
   _init_vita_malloc();
   _init_vita_io();
   /* No memory to spare: leave the shell alone instead of half starting. */
-  void *probe = malloc(1024 * 1024);
+  void *probe = malloc(768 * 1024);
   if (!probe) {
-    log_line("memoria insuficiente na tela inicial: nucleo desativado");
-    return SCE_KERNEL_START_NO_RESIDENT;
+    MARK("memoria insuficiente na tela inicial: nucleo desativado");
+    return sceKernelExitThread(0);
   }
   free(probe);
   pthread_init();
-  thread_id = sceKernelCreateThread("VitaDropCore", core_thread, 0x10000100 + 60,
+  MARK("biblioteca C pronta");
+  CoreConfig config = {.base = BASE, .bind_ip = "0.0.0.0", .fixed_ip = NULL,
+                       .port = 53481, .mdns_port = 5353, .stop = &stop_requested,
+                       .tick = tick, .log = log_line};
+  /* Let the shell finish starting Wi-Fi and its own services first. */
+  sceKernelDelayThread(5 * 1000 * 1000);
+  core_supervise(&config);
+  _free_vita_newlib();
+  return sceKernelExitThread(0);
+}
+
+void _start() __attribute__((weak, alias("module_start")));
+int module_start(SceSize args, void *argp) {
+  (void)args;
+  (void)argp;
+  MARK("--- plugin carregado (1.31)");
+  /* 176, below the default of 160: the shell comes first. 191 is the limit. */
+  thread_id = sceKernelCreateThread("VitaDropCore", core_thread, 0x10000100 + 16,
                                     256 * 1024, 0, 0, NULL);
   if (thread_id < 0 || sceKernelStartThread(thread_id, 0, NULL) < 0) {
-    log_line("falha ao criar a thread do nucleo");
+    MARK("falha ao criar a thread do nucleo");
     return SCE_KERNEL_START_NO_RESIDENT;
   }
   return SCE_KERNEL_START_SUCCESS;
@@ -117,6 +134,5 @@ int module_stop(SceSize args, void *argp) {
     sceKernelWaitThreadEnd(thread_id, NULL, NULL);
     sceKernelDeleteThread(thread_id);
   }
-  _free_vita_newlib();
   return SCE_KERNEL_STOP_SUCCESS;
 }
