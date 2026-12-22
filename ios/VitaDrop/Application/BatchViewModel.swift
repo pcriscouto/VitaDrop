@@ -14,6 +14,7 @@ final class BatchViewModel {
     var onIdle: (() -> Void)?
     var onUnreachable: (() -> Void)?
     var onPause: (() -> Void)?
+    var onManualSend: (() -> Void)?
     private let repository: any BatchPersistence
     private let suppliedRemote: (any VitaRemote)?
     private var remote: any VitaRemote { suppliedRemote ?? TransferClient(device: device) }
@@ -69,8 +70,9 @@ final class BatchViewModel {
             } catch { message = error.localizedDescription }
         }
     }
-    func send(_ id: String) {
+    func send(_ id: String, automatic: Bool = false) {
         guard !busy, let index = batches.firstIndex(where: { $0.id == id }) else { return }
+        if !automatic { onManualSend?() }
         busy = true
         message = "Conectando… Se o Vita pedir, aperte X."
         task = Task {

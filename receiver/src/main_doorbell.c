@@ -14,7 +14,6 @@
 #include <psp2/kernel/clib.h>
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/rng.h>
-#include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/net/net.h>
 #include <string.h>
@@ -99,13 +98,22 @@ static bool read_key(char key[DOORBELL_KEY]) {
 static bool other_app_open(void) {
   SceInt32 ids[8];
   int count = sceAppMgrGetRunningAppIdListForShell(ids, 8);
-  if (count < 0)
+  if (count < 0) {
+    say("lista de apps abertos indisponivel", count);
     return true;
+  }
   for (int i = 0; i < count && i < 8; i++) {
     char name[64] = {0};
     SceUID pid = sceAppMgrGetProcessIdByAppIdForShell(ids[i]);
-    if (pid < 0 || sceAppMgrGetNameById(pid, name) < 0 || sceClibStrncmp(name, APP, sizeof APP))
+    if (pid < 0 || sceAppMgrGetNameById(pid, name) < 0)
+      name[0] = 0;
+    if (sceClibStrncmp(name, APP, sizeof APP)) {
+      char line[120];
+      sceClibSnprintf(line, sizeof line, "toque valido, mas ha outro app aberto: %s (%d de %d)",
+                      name[0] ? name : "sem nome", i + 1, count);
+      say(line, 0);
       return true;
+    }
   }
   return false;
 }
@@ -124,6 +132,11 @@ static void serve(int s, Doorbell *bell) {
   int reply = 0;
   char answer;
   if (!doorbell_receive(bell, in, n, now_ms(), known ? key : NULL, random, out, &reply)) {
+    static uint64_t next_note;
+    if (!reply && doorbell_is_ring(in, n) && now_ms() >= next_note) {
+      next_note = now_ms() + 30 * 1000;
+      say(known ? "toque recusado: nao e o iPhone autorizado" : "toque recusado: nenhum iPhone autorizado", 0);
+    }
     if (reply)
       sceNetSendto(s, out, (unsigned)reply, 0, (SceNetSockaddr *)&from, length);
     return;
@@ -157,12 +170,6 @@ static int bell_thread(SceSize args, void *argp) {
   static Doorbell bell;
   if (!pause_for(SHELL_FIRST))
     return sceKernelExitThread(0);
-  SceKernelFreeMemorySizeInfo memory = {.size = sizeof memory};
-  if (sceKernelGetFreeMemorySize(&memory) >= 0) {
-    char line[96];
-    sceClibSnprintf(line, sizeof line, "memoria livre da tela inicial: %d KB", memory.size_user / 1024);
-    say(line, 0);
-  }
   while (!shell_has_net())
     if (!pause_for(3))
       return sceKernelExitThread(0);
@@ -192,6 +199,7 @@ static int bell_thread(SceSize args, void *argp) {
     if (ready && !armed && now_ms() - ready_at >= STEADY_MS) {
       armed = true;
       int r = touch(CORE_ARMED);
+      sceIoRemove(CORE_RETRY);
       if (r >= 0)
         r = sceIoSync("ux0:", 0);
       say(r < 0 ? "sem como gravar no cartao" : "funcionando bem: proxima partida liberada", r < 0 ? r : 0);
@@ -220,14 +228,19 @@ int module_start(SceSize args, void *argp) {
   sceIoRemove(CORE_READY); /* left by the previous boot */
   /* Spend the permission before anything else. Without it, or without a card
    * to record it on, do nothing: the console must always reach its home. */
-  if (sceIoRemove(CORE_ARMED) < 0) {
+  SceIoStat st;
+  bool full = sceIoGetstat(CORE_ARMED, &st) >= 0;
+  if (full) {
+    sceIoRemove(CORE_RETRY);
+    if (sceIoRename(CORE_ARMED, CORE_RETRY) < 0)
+      return SCE_KERNEL_START_NO_RESIDENT;
+  } else if (sceIoRemove(CORE_RETRY) < 0) {
     say("--- campainha sem permissao: nada feito (libere no app com o triangulo)", 0);
     return SCE_KERNEL_START_NO_RESIDENT;
   }
-  SceIoStat st;
-  if (sceIoSync("ux0:", 0) < 0 || sceIoGetstat(CORE_ARMED, &st) >= 0)
+  if (sceIoSync("ux0:", 0) < 0 || sceIoGetstat(full ? CORE_ARMED : CORE_RETRY, &st) >= 0)
     return SCE_KERNEL_START_NO_RESIDENT;
-  say("--- campainha carregada (1.33)", 0);
+  say(full ? "--- campainha carregada (1.34)" : "--- campainha carregada (1.34), ultima tentativa", 0);
   /* 176, below the default of 160: the shell comes first. 191 is the limit. */
   thread_id = sceKernelCreateThread("VitaDropBell", bell_thread, 0x10000100 + 16, 32 * 1024, 0, 0, NULL);
   int r = thread_id < 0 ? thread_id : sceKernelStartThread(thread_id, 0, NULL);

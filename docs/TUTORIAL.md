@@ -83,11 +83,11 @@ O **VitaDrop Core** é um plugin que funciona como uma campainha. Quando você e
 - **Com um jogo ou outro app aberto, a campainha não interrompe.** O envio fica na fila do iPhone e segue quando você sair do jogo, com o VitaDrop aberto no iPhone.
 - Aberto pela campainha, o VitaDrop se fecha após um minuto sem uso. Aperte qualquer botão para mantê-lo aberto.
 - Só o iPhone autorizado consegue tocar. Revogar o acesso com ○ desliga a campainha para ele.
-- A aba **Explorar** não toca a campainha: para navegar nas pastas, abra o VitaDrop no Vita.
-- **Trava de segurança:** o plugin gasta a permissão ao começar e a recupera após cerca de um minuto funcionando bem. Se o Vita travar, ou for desligado antes disso, o plugin fica desligado na próxima vez, até você apertar △ de novo.
+- Para navegar nas pastas pela aba **Explorar**, toque antes em **Abrir o VitaDrop no Vita**, no cartão do Vita pareado. O botão também serve para testar a campainha.
+- **Trava de segurança:** o plugin gasta a permissão ao começar e a recupera após cerca de um minuto funcionando bem. Se o Vita travar ou for desligado antes disso duas vezes seguidas, o plugin fica desligado até você apertar △ de novo.
 - Ao atualizar o VitaDrop, repita o passo 3 e reinicie.
 
-**Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, segure o botão de energia por 30 segundos e ligue de novo: a trava deve impedir o plugin de começar. Se ainda travar, ligue segurando **L** até a tela inicial aparecer e exclua `ur0:tai/vitadrop_core.suprx` pelo VitaShell. Não restaure nem formate o console.
+**Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, segure o botão de energia por 30 segundos e ligue de novo: a trava desliga o plugin depois de duas falhas seguidas. Se ainda travar, ligue segurando **L** até a tela inicial aparecer e exclua `ur0:tai/vitadrop_core.suprx` pelo VitaShell. Não restaure nem formate o console.
 
 ## Botões do Vita
 

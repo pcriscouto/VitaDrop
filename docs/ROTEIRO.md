@@ -6,7 +6,7 @@ Estado em 22 de dezembro de 2026. A proposta VitaDrop 2 descreve a visão; este 
 
 | Item | Estado |
 | --- | --- |
-| Campainha (`vitadrop_core.suprx`): o iPhone abre o VitaDrop no Vita | Implementada na 1.33 e testada no Mac com o código do iPhone, **à espera de teste no console**. Substitui o servidor dentro do plugin, que não coube na memória da tela inicial: a 1.31 impediu o console de ligar e a 1.32 desistiu (`pouca memoria livre`). A trava de segurança passou no console |
+| Campainha (`vitadrop_core.suprx`): o iPhone abre o VitaDrop no Vita | Na 1.33, **liga e responde no console** desde 22/12/2026, sem travar a partida; falta confirmar que abre o app pelo toque do iPhone. Substitui o servidor dentro do plugin, que não coube na memória da tela inicial: a 1.31 impediu o console de ligar e a 1.32 desistiu por uma leitura de memória que não é confiável ali. A trava de segurança passou no console |
 | Descoberta pelo nome (Bonjour) | Implementado. Testado no Mac com o código do iPhone, não testado entre Vita e iPhone |
 | Confiança persistente, revogável com ○ | Implementado e testado no Mac |
 | Fila no iPhone com o Vita desligado | Implementado. Testado no Mac com o código do iPhone: entrega sozinha quando o Vita aparece, com o app aberto |
@@ -17,7 +17,7 @@ Estado em 22 de dezembro de 2026. A proposta VitaDrop 2 descreve a visão; este 
 As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro que falhar.
 
 1. **Só o VPK, sem o plugin. Passou em 21/12/2026** (envios, autorização e lixeira; falta conferir a revogação)**.** Parear, enviar um arquivo pequeno e um grande, fechar e abrir o app, revogar com ○ e autorizar de novo.
-2. **Plugin.** A tela inicial abre? O `core.log` mostra `campainha pronta` e depois `funcionando bem`? Anotar a memória livre registrada.
+2. **Plugin.** A tela inicial abre? O `core.log` mostra `campainha pronta` e depois `funcionando bem`?
 3. **Toque.** Com o Vita na tela inicial, enviar pelo iPhone. O VitaDrop abre, recebe e se fecha após um minuto?
 4. **Outro app aberto.** Com um jogo aberto, o envio fica na fila e o jogo não é interrompido. Repetir com o próprio VitaDrop suspenso pelo botão PS.
 5. **Repouso.** Dormir e acordar o Vita; o iPhone deve reencontrá-lo.

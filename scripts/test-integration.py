@@ -133,7 +133,7 @@ def test_session(directory):
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
         # The receiver's own state is out of reach, even for a trusted iPhone.
-        for name in ("client.tokens", "trust.state", "core.armed", "core.ready", "core.rung", "core.log", "trash"):
+        for name in ("client.tokens", "trust.state", "core.armed", "core.ready", "core.retry", "core.rung", "core.log", "trash"):
             receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})

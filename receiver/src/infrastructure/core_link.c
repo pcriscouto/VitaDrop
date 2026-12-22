@@ -1,7 +1,7 @@
 #include "core_link.h"
 #include "../platform.h"
 
-bool core_link_armed(void) { return vd_size(CORE_ARMED) >= 0; }
+bool core_link_armed(void) { return vd_size(CORE_ARMED) >= 0 || vd_size(CORE_RETRY) >= 0; }
 
 int core_link_arm(void) {
   int fd = vd_open(CORE_ARMED, VD_WRITE | VD_CREATE | VD_TRUNCATE);

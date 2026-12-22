@@ -30,6 +30,7 @@ final class TransferStore {
     private static let triesLimit = 5
     private var task: Task<Void, Never>?
     private var doorbell: Task<Void, Never>?
+    private(set) var ringing = false
     private let folder: URL
     private var recordURL: URL { folder.appendingPathComponent("transfer.json") }
 
@@ -51,6 +52,7 @@ final class TransferStore {
         let model = BatchViewModel(device: device)
         model.onIdle = { [weak self] in self?.workEnded() }
         model.onUnreachable = { [weak self] in self?.lostContact() }
+        model.onManualSend = { [weak self] in self?.automaticTries = 0 }
         model.onPause = { [weak self] in self.map { $0.automaticTries = Self.triesLimit } }
         queue = model
         Task { await model.load(); deliverQueued() }
@@ -70,7 +72,7 @@ final class TransferStore {
             send(automatic: true)
         } else if let batch = queue?.firstQueued {
             automaticTries += 1
-            queue?.send(batch.id)
+            queue?.send(batch.id, automatic: true)
         }
     }
 
@@ -83,45 +85,87 @@ final class TransferStore {
             // Bonjour first: with the app already open there is nothing to ring.
             try? await Task.sleep(for: .seconds(2))
             while !Task.isCancelled {
-                var pause = 10
-                if !vitaNearby, !working, automaticTries < Self.triesLimit, hasQueued, let device {
-                    let answer = await VitaDoorbell.ring(host: device.host, token: device.token)
-                    guard !Task.isCancelled else { return }
-                    if !vitaNearby, !working {
-                        switch answer {
-                        case .opening:
-                            automaticTries += 1
-                            announce("Abrindo o VitaDrop no Vita…")
-                            await waitForApp(device)
-                        case .busy: announce("Na fila. Há outro app aberto no Vita; o envio continua quando você sair dele.")
-                        case .failed:
-                            automaticTries += 1
-                            announce("Na fila. O Vita não conseguiu abrir o VitaDrop; abra-o por lá.")
-                        case .silent: break
-                        }
-                    }
-                }
-                try? await Task.sleep(for: .seconds(pause))
+                if !vitaNearby, !working, automaticTries < Self.triesLimit, hasQueued { await ringDoorbell() }
+                try? await Task.sleep(for: .seconds(10))
             }
         }
     }
 
+    /// The person asks for it, with or without something to send.
+    func openVita() {
+        guard device != nil, !working, !ringing else { return }
+        automaticTries = 0
+        doorbell?.cancel()
+        doorbell = Task {
+            message = "Chamando o Vita…"
+            await ringDoorbell(asked: true)
+            if !Task.isCancelled { watchDoorbell() }
+        }
+    }
+
+    private func ringDoorbell(asked: Bool = false) async {
+        guard let device else { return }
+        ringing = true
+        defer { ringing = false }
+        let answer = await VitaDoorbell.ring(host: device.host, token: device.token)
+        writeDoorbellDiagnostic(answer, asked: asked)
+        guard !Task.isCancelled, !working, self.device == device else { return }
+        let prefix = hasQueued ? "Na fila. " : ""
+        switch answer {
+        case .opening:
+            automaticTries += 1
+            announce("Abrindo o VitaDrop no Vita…", always: asked)
+            if await waitForApp(device) {
+                if asked, !hasQueued { message = "O VitaDrop está aberto no Vita." }
+            } else if !Task.isCancelled, !vitaNearby, !working {
+                announce(prefix + "O Vita recebeu o chamado, mas o VitaDrop não apareceu. Veja a tela do Vita.", always: asked)
+            }
+        case .busy:
+            announce(prefix + "Há outro app aberto no Vita. Feche-o para o VitaDrop abrir.", always: asked)
+        case .failed:
+            automaticTries += 1
+            announce(prefix + "O Vita não conseguiu abrir o VitaDrop. Abra-o por lá.", always: asked)
+        case .silent:
+            if asked { message = "O Vita não respondeu. Confira se ele está ligado, no Wi-Fi e com a campainha ativa." }
+        }
+    }
+
+    private struct DoorbellDiagnostic: Codable {
+        let date: Date
+        let answer: String
+        let asked: Bool
+        let queued: Bool
+    }
+
+    private func writeDoorbellDiagnostic(_ answer: VitaDoorbell.Answer, asked: Bool) {
+        let url = folder.appendingPathComponent("doorbell-diagnostic.json")
+        let decoder = JSONDecoder(), encoder = JSONEncoder()
+        decoder.dateDecodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .iso8601
+        var history = (try? Data(contentsOf: url)).flatMap { try? decoder.decode([DoorbellDiagnostic].self, from: $0) } ?? []
+        history.append(DoorbellDiagnostic(date: .now, answer: String(describing: answer), asked: asked, queued: hasQueued))
+        try? encoder.encode(Array(history.suffix(20))).write(to: url, options: .atomic)
+    }
+
     /// Bonjour usually reports the app first; some routers drop it, so the
     /// saved address is tried as well.
-    private func waitForApp(_ device: PairedDevice) async {
+    private func waitForApp(_ device: PairedDevice) async -> Bool {
         for _ in 0..<10 {
             try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled, !vitaNearby, !working else { return }
+            guard !Task.isCancelled else { return false }
+            if vitaNearby || working { return true }
             let report = await LocalNetworkProbe.check(host: device.host, port: device.port, seconds: 2)
-            guard !Task.isCancelled, !vitaNearby, !working, self.device == device else { return }
-            if report.connected { arrived(); return }
+            guard !Task.isCancelled, self.device == device else { return false }
+            if vitaNearby || working { return true }
+            if report.connected { arrived(); return true }
         }
+        return false
     }
 
     private var recordQueued: Bool { record.map { $0.queued == true && !$0.complete } ?? false }
     private var hasQueued: Bool { recordQueued || queue?.firstQueued != nil }
-    private func announce(_ text: String) {
-        if recordQueued { message = text }
+    private func announce(_ text: String, always: Bool) {
+        if recordQueued || always { message = text }
         if queue?.firstQueued != nil { queue?.message = text }
     }
 
@@ -224,6 +268,7 @@ final class TransferStore {
                     let paired = try await TransferClient.pair(descriptor)
                     try DeviceKeychain.save(paired)
                     device = paired
+                    automaticTries = 0
                     openQueue()
                     startLocating()
                     showNetworkSettings = false
@@ -330,15 +375,14 @@ final class TransferStore {
         isBusy = true; message = "Procurando o Vita…"
         let file = folder.appendingPathComponent(pending.localName)
         let client = TransferClient(device: device)
-        let seen = vitaNearby
         task = Task {
             defer { isBusy = false }
             do {
-                if !seen {
-                    let report = await LocalNetworkProbe.check(host: device.host, port: device.port, seconds: 4)
-                    try Task.checkCancellation()
-                    if !report.connected { throw URLError(.cannotConnectToHost) }
-                }
+                // Always: a Vita seen a moment ago may have closed the app since,
+                // and retrying for a minute would keep the doorbell waiting.
+                let report = await LocalNetworkProbe.check(host: device.host, port: device.port, seconds: 4)
+                try Task.checkCancellation()
+                if !report.connected { throw URLError(.cannotConnectToHost) }
                 message = "Conectando… Se o Vita pedir, aperte X."
                 let result = try await client.sendResuming(pending, file: file) { state in
                     await self.updateProgress(state)

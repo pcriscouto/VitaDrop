@@ -32,7 +32,7 @@ struct ContentView: View {
                     Hero(device: store.device)
                     VStack(spacing: 16) {
                         if store.device == nil {
-                            ConnectionCard(device: nil, nearby: false, busy: store.isBusy) { showingPairing = true } forget: {}
+                            ConnectionCard(device: nil, nearby: false, busy: store.isBusy, pair: { showingPairing = true }, forget: {})
                         }
                         transferCard
                         StatusLine(message: store.message, busy: store.isBusy)
@@ -44,7 +44,8 @@ struct ContentView: View {
                                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if store.device != nil {
-                            ConnectionCard(device: store.device, nearby: store.vitaNearby, busy: store.working) { showingPairing = true } forget: { showingForget = true }
+                            ConnectionCard(device: store.device, nearby: store.vitaNearby, busy: store.working, ringing: store.ringing,
+                                           pair: { showingPairing = true }, forget: { showingForget = true }, open: store.openVita)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -374,8 +375,10 @@ private struct ConnectionCard: View {
     let device: PairedDevice?
     let nearby: Bool
     let busy: Bool
+    var ringing = false
     let pair: () -> Void
     let forget: () -> Void
+    var open: () -> Void = {}
     var body: some View {
         VitaCard {
             HStack(spacing: 14) {
@@ -401,6 +404,12 @@ private struct ConnectionCard: View {
                 Button("Escanear QR Code", systemImage: "qrcode.viewfinder", action: pair)
                     .buttonStyle(VitaPrimaryButtonStyle()).disabled(busy)
             } else {
+                if !nearby {
+                    Button(ringing ? "Chamando…" : "Abrir o VitaDrop no Vita", systemImage: "bell.fill", action: open)
+                        .buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+                        .disabled(busy || ringing)
+                        .accessibilityIdentifier("vitadrop.open")
+                }
                 HStack {
                     Button("Reconectar por QR", systemImage: "qrcode.viewfinder", action: pair)
                     Spacer()
