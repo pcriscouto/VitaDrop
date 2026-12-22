@@ -30,6 +30,8 @@ struct TransferBatch: Codable, Identifiable, Sendable {
     let destination: String
     let fingerprint: String
     var items: [QueueItem]
+    /// The person asked to send it and it still has to reach the Vita.
+    var queued: Bool? = nil
     var size: UInt64 { items.reduce(0) { $0 + ($1.record?.size ?? 0) } }
     var confirmed: UInt64 { items.reduce(0) { $0 + $1.confirmed } }
     var pending: Int { items.filter { $0.state == .pending }.count }

@@ -66,9 +66,9 @@ struct RemoteFileActions: View {
                 Button("Cancelar", role: .cancel) {}
             }
             .confirmationDialog(entry.directory ? "Excluir a pasta e todo seu conteúdo?" : "Excluir este arquivo?", isPresented: $confirmation, titleVisibility: .visible) {
-                Button("Excluir", role: .destructive) { run("delete", target: nil) }
+                Button("Mover para a lixeira", role: .destructive) { run("delete", target: nil) }
                 Button("Cancelar", role: .cancel) {}
-            } message: { Text(source) }
+            } message: { Text("Fica 7 dias na lixeira do Vita, em Explorar, e pode ser restaurado.\n" + source) }
         }
     }
 
@@ -84,6 +84,25 @@ struct RemoteFileActions: View {
             defer { busy = false }
             do {
                 let client = try await TransferClient(device: device).authorizedClient()
+                if operation == "delete" {
+                    // The same id on a retry: the Vita trashes the item once.
+                    let id = existing?.id ?? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+                    retry = Mutation(id: id, operation: operation, target: nil, hash: "")
+                    do { try await client.moveToTrash(source, id: id) }
+                    catch TransferError.remote(404) {
+                        retry = nil
+                        error = "O item não existe mais, ou o VitaDrop do Vita precisa ser atualizado."
+                        return
+                    } catch TransferError.denied("Forbidden") {
+                        retry = nil
+                        error = "Esta pasta é protegida."
+                        return
+                    }
+                    retry = nil
+                    refresh()
+                    dismiss()
+                    return
+                }
                 if entry.directory {
                     try await RemoteTreeOperation(client: client).execute(operation: operation, source: source, target: target)
                     refresh()

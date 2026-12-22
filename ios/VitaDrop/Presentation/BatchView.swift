@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 struct BatchView: View {
     let device: PairedDevice
-    @State private var model: BatchViewModel
+    @Bindable var model: BatchViewModel
     @State private var picker = false
     @State private var files = false
     @State private var applyToAll = false
@@ -15,11 +15,6 @@ struct BatchView: View {
         let record: TransferRecord
     }
     @Environment(\.dismiss) private var dismiss
-
-    init(device: PairedDevice) {
-        self.device = device
-        _model = State(initialValue: BatchViewModel(device: device))
-    }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +31,8 @@ struct BatchView: View {
                 ForEach(model.batches) { batch in
                     Section {
                         BatchSummary(batch: batch, busy: model.busy,
-                                     pause: { model.pause() }, send: { model.send(batch.id) })
+                                     pause: { model.pause() }, send: { model.send(batch.id) },
+                                     leave: { model.leaveQueue(batch.id) })
                         ForEach(batch.items) { item in
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(alignment: .top, spacing: 10) {
@@ -89,8 +85,7 @@ struct BatchView: View {
             }
             .navigationTitle("Fila de transferências")
             .vitaSurface()
-            .interactiveDismissDisabled(model.busy)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() }.disabled(model.busy) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
             .sheet(item: $managing) { item in
                 let name = String(item.record.remotePath.split(separator: "/").last ?? Substring(item.record.name))
                 RemoteFileActions(device: device, source: item.record.remotePath,
@@ -119,11 +114,12 @@ private struct BatchSummary: View {
     let busy: Bool
     let pause: () -> Void
     let send: () -> Void
+    let leave: () -> Void
     private var complete: Bool { batch.pending == 0 && batch.finished == batch.items.count }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(complete ? "Concluído" : batch.pending > 0 ? "Aguardando decisões" : "Em andamento")
+                Text(complete ? "Concluído" : batch.queued == true && !busy ? "Esperando o Vita" : batch.pending > 0 ? "Aguardando decisões" : "Em andamento")
                     .font(.headline).foregroundStyle(complete ? Vita.aqua : batch.pending > 0 ? Vita.warn : Vita.ink)
                 Spacer()
                 Text(Double(batch.confirmed) / Double(max(1, batch.size)), format: .percent.precision(.fractionLength(0)))
@@ -142,9 +138,33 @@ private struct BatchSummary: View {
             if busy {
                 Button("Pausar", systemImage: "pause.fill", action: pause).buttonStyle(VitaSecondaryButtonStyle())
             } else if !complete {
-                Button("Enviar / retomar", systemImage: "paperplane.fill", action: send).buttonStyle(VitaPrimaryButtonStyle())
+                Button(batch.queued == true ? "Tentar agora" : "Enviar / retomar", systemImage: "paperplane.fill", action: send).buttonStyle(VitaPrimaryButtonStyle())
+                if batch.queued == true {
+                    Button("Tirar da fila", action: leave).font(.footnote.weight(.semibold)).buttonStyle(.borderless).frame(maxWidth: .infinity)
+                }
             }
         }
         .padding(.vertical, 6)
+    }
+}
+
+extension QueueState {
+    var symbol: String {
+        switch self {
+        case .waiting: "clock"
+        case .sending: "arrow.up.circle.fill"
+        case .verified: "checkmark.seal.fill"
+        case .identical: "equal.circle.fill"
+        case .pending: "exclamationmark.circle.fill"
+        case .skipped: "arrow.uturn.right.circle"
+        case .failed: "xmark.octagon.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .verified, .identical, .sending: Vita.aqua
+        case .pending, .failed: Vita.warn
+        case .waiting, .skipped: Vita.muted
+        }
     }
 }

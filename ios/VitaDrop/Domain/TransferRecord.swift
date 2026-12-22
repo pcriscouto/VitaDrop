@@ -12,6 +12,8 @@ struct TransferRecord: Codable, Identifiable, Equatable, Sendable {
     var remotePath: String { remoteLocation ?? ((destination ?? "ux0:/data/VitaDrop/received") + "/" + (destination == nil ? id + "-" + name : name)) }
     var complete: Bool = false
     var receiverFingerprint: String? = nil
+    /// The person asked to send it and it still has to reach the Vita.
+    var queued: Bool? = nil
 }
 
 struct RemoteStatus: Codable, Equatable, Sendable {

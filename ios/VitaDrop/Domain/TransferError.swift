@@ -5,6 +5,12 @@ enum TransferError: LocalizedError {
     case remote(Int)
     case denied(String)
     case invalidHTTPReply(String)
+    /// The Vita is off, asleep or on another network: worth waiting for.
+    static func isUnreachable(_ error: Error) -> Bool {
+        guard let code = (error as? URLError)?.code else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost,
+                .timedOut, .secureConnectionFailed].contains(code)
+    }
     var errorDescription: String? {
         switch self {
         case .invalidPairing: return "Código de pareamento inválido. Escaneie o QR exibido pelo Vita."
@@ -18,7 +24,7 @@ enum TransferError: LocalizedError {
         case .differentDevice: return "Esta transferência pertence a outro Vita."
         case .denied(let reason):
             switch reason {
-            case "session_required": return "A sessão foi encerrada. Retome o envio e autorize no Vita."
+            case "session_required": return "O acesso deste iPhone foi revogado no Vita. Abra o VitaDrop no Vita e autorize com X."
             case "pairing_required": return "O Vita não reconhece este pareamento. Reconecte por QR."
             case "pairing_code_invalid": return "O código do Vita expirou. Gere outro QR e tente novamente."
             case "confirmation_expired": return "O prazo para confirmar no Vita expirou. Tente novamente e pressione X."
@@ -32,7 +38,7 @@ enum TransferError: LocalizedError {
             case 409: return "Estado da transferência incompatível. Tente retomar."
             case 413: return "O bloco enviado excedeu o limite permitido."
             case 422: return "O Vita detectou um arquivo corrompido. Descarte o parcial e tente novamente."
-            case 507: return "Espaço insuficiente no Vita."
+            case 507: return "Espaço insuficiente no Vita. Se houver itens na lixeira, esvazie-a em Explorar."
             default: return "Falha do Vita (HTTP \(code)). Tente retomar."
             }
         }

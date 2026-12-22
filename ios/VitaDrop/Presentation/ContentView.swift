@@ -4,6 +4,7 @@ import VisionKit
 
 struct ContentView: View {
     let store: TransferStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingImporter = false
     @State private var showingPairing = false
     @State private var showingDiscard = false
@@ -31,16 +32,20 @@ struct ContentView: View {
                     Hero(device: store.device)
                     VStack(spacing: 16) {
                         if store.device == nil {
-                            ConnectionCard(device: nil, busy: store.isBusy) { showingPairing = true } forget: {}
+                            ConnectionCard(device: nil, nearby: false, busy: store.isBusy, pair: { showingPairing = true }, forget: {})
                         }
                         transferCard
                         StatusLine(message: store.message, busy: store.isBusy)
+                        if let queue = store.queue, let batch = queue.firstQueued {
+                            QueueCard(batch: batch, sending: queue.busy) { showingBatch = true }
+                        }
                         if store.showNetworkSettings, let settingsURL = URL(string: UIApplication.openSettingsURLString) {
                             Link("Abrir Ajustes do VitaDrop", destination: settingsURL)
                                 .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if store.device != nil {
-                            ConnectionCard(device: store.device, busy: store.isBusy) { showingPairing = true } forget: { showingForget = true }
+                            ConnectionCard(device: store.device, nearby: store.vitaNearby, busy: store.working, ringing: store.ringing,
+                                           pair: { showingPairing = true }, forget: { showingForget = true }, open: store.openVita)
                         }
                     }
                     .padding(.horizontal, 20)
@@ -56,7 +61,11 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
             .preferredColorScheme(.dark)
             .tint(Vita.aqua)
+            // iOS ends local browsing in the background; look again on return.
+            .onChange(of: scenePhase) { old, new in if new == .active, old != .active { store.returnedToForeground() } }
             .sensoryFeedback(.success, trigger: store.record?.complete == true)
+            // A locked iPhone suspends the app and cuts the transfer.
+            .onChange(of: store.working, initial: true) { _, working in UIApplication.shared.isIdleTimerDisabled = working }
             .fileImporter(isPresented: $showingImporter, allowedContentTypes: [.data, .item]) { result in
                 switch result { case .success(let url): store.select(url); case .failure(let error): store.message = error.localizedDescription }
             }
@@ -77,7 +86,7 @@ struct ContentView: View {
                 if let device = store.device { DestinationPicker(device: device, management: true) { _ in } }
             }
             .sheet(isPresented: $showingBatch) {
-                if let device = store.device { BatchView(device: device) }
+                if let device = store.device, let queue = store.queue { BatchView(device: device, model: queue) }
             }
             .sheet(isPresented: $showingDestination) {
                 if let device = store.device {
@@ -213,10 +222,18 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(store.device == nil || record.receiverFingerprint != nil)
-            Button(store.progress > 0 ? "Retomar envio" : "Enviar ao Vita",
+            if record.queued == true {
+                Label("Na fila, esperando o Vita", systemImage: "clock.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Vita.warn)
+            }
+            Button(record.queued == true ? "Tentar agora" : store.progress > 0 ? "Retomar envio" : "Enviar ao Vita",
                    systemImage: store.progress > 0 ? "arrow.clockwise" : "paperplane.fill") { store.send() }
                 .buttonStyle(VitaPrimaryButtonStyle())
-                .disabled(store.device == nil)
+                .disabled(store.device == nil || store.working)
+            if record.queued == true {
+                Button("Tirar da fila") { store.leaveQueue() }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Vita.muted)
+            }
         }
     }
 
@@ -252,6 +269,7 @@ struct ContentView: View {
             TabPill(title: "Enviar", symbol: "paperplane.fill", active: true) {}
             TabPill(title: "Histórico", symbol: "clock.arrow.circlepath", active: false) { showingBatch = true }
             TabPill(title: "Explorar", symbol: "folder", active: false) { showingExplorer = true }
+                .disabled(store.working)
         }
         .disabled(store.device == nil || store.isBusy)
         .padding(6)
@@ -328,11 +346,39 @@ private struct StatusLine: View {
     }
 }
 
+/// Several files on their way, or waiting for the console, seen from home.
+private struct QueueCard: View {
+    let batch: TransferBatch
+    let sending: Bool
+    let open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            VitaCard {
+                HStack(spacing: 12) {
+                    Image(systemName: sending ? "arrow.up.circle.fill" : "clock.fill")
+                        .font(.title2).foregroundStyle(sending ? Vita.aqua : Vita.warn)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(sending ? "Enviando a fila" : "Fila esperando o Vita").font(.headline).foregroundStyle(Vita.ink)
+                        Text("\(batch.finished) de \(batch.items.count) itens").font(.subheadline.monospacedDigit()).foregroundStyle(Vita.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(Vita.muted)
+                }
+                if sending { VitaProgressBar(value: Double(batch.confirmed) / Double(max(1, batch.size))) }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct ConnectionCard: View {
     let device: PairedDevice?
+    let nearby: Bool
     let busy: Bool
+    var ringing = false
     let pair: () -> Void
     let forget: () -> Void
+    var open: () -> Void = {}
     var body: some View {
         VitaCard {
             HStack(spacing: 14) {
@@ -343,6 +389,13 @@ private struct ConnectionCard: View {
                     Text(device == nil ? "Conectar PS Vita" : "PS Vita pareado").font(.headline).foregroundStyle(Vita.ink)
                     Text(device.map { "\($0.host):\(String($0.port))" } ?? "Abra o VitaDrop no console")
                         .font(.subheadline.monospacedDigit()).foregroundStyle(Vita.muted)
+                    if device != nil {
+                        Label(nearby ? "Encontrado na rede" : "Procurando na rede…",
+                              systemImage: nearby ? "dot.radiowaves.left.and.right" : "magnifyingglass")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(nearby ? Vita.aqua : Vita.muted)
+                            .accessibilityIdentifier("vitadrop.nearby")
+                    }
                 }
                 Spacer(minLength: 0)
                 if device != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(Vita.aqua).accessibilityLabel("Pareado") }
@@ -351,6 +404,12 @@ private struct ConnectionCard: View {
                 Button("Escanear QR Code", systemImage: "qrcode.viewfinder", action: pair)
                     .buttonStyle(VitaPrimaryButtonStyle()).disabled(busy)
             } else {
+                if !nearby {
+                    Button(ringing ? "Chamando…" : "Abrir o VitaDrop no Vita", systemImage: "bell.fill", action: open)
+                        .buttonStyle(.bordered).font(.subheadline.weight(.semibold))
+                        .disabled(busy || ringing)
+                        .accessibilityIdentifier("vitadrop.open")
+                }
                 HStack {
                     Button("Reconectar por QR", systemImage: "qrcode.viewfinder", action: pair)
                     Spacer()

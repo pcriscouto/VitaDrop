@@ -29,19 +29,28 @@ int sceKernelPowerTick(int t){return 0;} int sceKernelExitProcess(int c){exit(c)
 int scePowerGetBatteryLifePercent(void){return 72;} int scePowerIsBatteryCharging(void){return 0;}
 int scePowerSetArmClockFrequency(int f){(void)f;return 0;} int scePowerSetBusClockFrequency(int f){(void)f;return 0;} int scePowerSetGpuXbarClockFrequency(int f){(void)f;return 0;}
 /* platform */
-uint64_t vd_now_ms(void){ return clock_ms; } void vd_sleep_ms(unsigned m){} void vd_error_reset(void){}
+uint64_t vd_now_ms(void){ return clock_ms + (is("visit") && frame > 5 ? 20000 : 0); } void vd_sleep_ms(unsigned m){} void vd_error_reset(void){}
 int vd_last_error(void){return 0x80410101;} const char *vd_last_operation(void){return "sceNetCtlInit";}
 int vd_network_init(void){ return 0; }
 int vd_ip_address(char o[16]){ strcpy(o, is("boot") ? "0.0.0.0" : "192.168.31.30"); return 0; }
 int vd_free_space(const char *p, uint64_t *b){ *b = 18600000000ull; return 0; }
-int vd_file_type(const char *p){ return 1; }
+int vd_file_type(const char *p){ return strstr(p, ".suprx") ? (is("blocked") ? 2 : 0) : 1; }
 struct VDDirectory { int i; };
 VDDirectory *vd_directory_open(const char *p){ return calloc(1,sizeof(VDDirectory)); }
 int vd_directory_next(VDDirectory *d, VDDirEntry *e){ const char *n[]={"VitaDrop","retroarch","Jogos","Emuladores","Backups","savedata"}; if(d->i>=6) return 0; strcpy(e->name,n[d->i++]); e->directory=1; e->size=0; return 1; }
 void vd_directory_close(VDDirectory *d){ free(d); }
+/* core link and Bonjour: the "ready" scene shows the doorbell as active */
+#include "infrastructure/core_link.h"
+#include "infrastructure/mdns.h"
+bool core_link_ready(void){ return is("ready") || is("visit"); }
+bool core_link_armed(void){ return false; } int core_link_arm(void){ return 0; }
+bool core_link_take_ring(void){ return is("visit"); }
+bool server_listener_lost(Server *s){ return false; }
+Mdns *mdns_start(const char f[65],uint16_t p,uint16_t m,const char *i){ return NULL; } void mdns_stop(Mdns *m){}
+int sceIoMkdir(const char *p,int m){ return 0; }
 /* server */
 static int dummy;
-Server *server_create(const char *b,const char *bi,const char *di,uint16_t p,bool a,uint64_t t,StartupDiagnostic *d){
+Server *server_create(const ServerOptions *o,StartupDiagnostic *d){
   if (is("boot")) return NULL; return (Server*)&dummy; }
 void server_run(Server *s){} void server_stop(Server *s){} void server_destroy(Server *s){}
 void server_decide(Server *s,bool a){} int server_refresh_pair(Server *s){return 0;} bool server_idle(Server *s){return true;}
@@ -53,7 +62,7 @@ void server_snapshot(Server *s, Snapshot *v){
   if (is("unpaired")) { v->phase=VD_READY; v->paired=0; v->session_active=0; v->filename[0]=0;
     strcpy(v->qr,"vitadrop://pair?host=192.168.31.30&port=53481&fp=8b54fb9bcf4d5a7078028e0520acddefb7900b3e66fec7f7175bb5b7d85ccdca&secret=8b54fb9bcf4d5a7078028e0520acddefb7900b3e66fec7f7175bb5b7d85ccdca&v=1"); strcpy(v->message,"Pronto para receber"); }
   else if (is("paired")) { v->phase=VD_READY; v->paired=1; v->session_active=0; v->filename[0]=0; strcpy(v->message,"Pronto para receber"); }
-  else if (is("ready")) { v->phase=VD_READY; v->filename[0]=0; strcpy(v->message,"Pronto para receber"); }
+  else if (is("ready") || is("visit") || is("blocked")) { v->phase=VD_READY; v->filename[0]=0; strcpy(v->message,"Pronto para receber"); }
   else if (is("receiving")) { v->phase=VD_RECEIVING; v->offset=327700000ull - (uint64_t)(40-frame)*200000ull; }
   else if (is("checking")) { v->phase=VD_RECEIVING; v->offset=0; v->verifying=1; v->verify_total=1073741824ull; v->verify_done=(uint64_t)frame*9000000ull+300000000ull; strcpy(v->filename,"VitaDrop-benchmark-1GiB.bin"); strcpy(v->message,"Conferindo arquivo no Vita"); }
   else if (is("verifying")) { v->phase=VD_RECEIVING; v->offset=v->size; strcpy(v->message,"Verificando integridade..."); }

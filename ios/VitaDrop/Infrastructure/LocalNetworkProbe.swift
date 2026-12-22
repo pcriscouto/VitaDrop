@@ -13,9 +13,9 @@ struct LocalNetworkReport: Codable, Sendable {
 }
 
 enum LocalNetworkProbe {
-    static func check(host: String, port: Int) async -> LocalNetworkReport {
+    static func check(host: String, port: Int, seconds: Double = 12) async -> LocalNetworkReport {
         await withCheckedContinuation { continuation in
-            ProbeOperation(host: host, port: port, continuation: continuation).start()
+            ProbeOperation(host: host, port: port, seconds: seconds, continuation: continuation).start()
         }
     }
 
@@ -23,11 +23,13 @@ enum LocalNetworkProbe {
         private let queue = DispatchQueue(label: "VitaDrop.LocalNetworkProbe")
         private let connection: NWConnection
         private let target: String
+        private let seconds: Double
         private var continuation: CheckedContinuation<LocalNetworkReport, Never>?
         private var lastState = "Waiting"
 
-        init(host: String, port: Int, continuation: CheckedContinuation<LocalNetworkReport, Never>) {
+        init(host: String, port: Int, seconds: Double, continuation: CheckedContinuation<LocalNetworkReport, Never>) {
             connection = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(port))!, using: .tcp)
+            self.seconds = seconds
             target = "\(host):\(port)"
             self.continuation = continuation
         }
@@ -43,7 +45,7 @@ enum LocalNetworkProbe {
                 }
             }
             connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + 12) { [self] in
+            queue.asyncAfter(deadline: .now() + seconds) { [self] in
                 finish(connected: false, state: lastState)
             }
         }

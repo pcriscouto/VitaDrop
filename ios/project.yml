@@ -10,13 +10,19 @@ settings:
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: YES
     IPHONEOS_DEPLOYMENT_TARGET: '18.0'
-    MARKETING_VERSION: '0.1.11'
-    CURRENT_PROJECT_VERSION: '111'
+    MARKETING_VERSION: '0.4.0'
+    CURRENT_PROJECT_VERSION: '140'
 targets:
   VitaDrop:
     type: application
     platform: iOS
-    sources: [VitaDrop]
+    sources: [VitaDrop, Shared]
+    dependencies:
+      - target: VitaDropShare
+    entitlements:
+      path: VitaDrop/VitaDrop.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.pedrocouto.vitadrop]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pedrocouto.vitadrop
@@ -32,9 +38,38 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: 'O VitaDrop usa a rede local para enviar arquivos ao seu PS Vita.'
         NSCameraUsageDescription: 'A câmera lê o QR de pareamento exibido pelo seu PS Vita.'
+        NSBonjourServices:
+          - _vitadrop._tcp
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UILaunchScreen: {}
+  VitaDropShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - VitaDropShare
+      - Shared
+      - VitaDrop/Presentation/DesignSystem/Theme.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pedrocouto.vitadrop.share
+        TARGETED_DEVICE_FAMILY: '1'
+    entitlements:
+      path: VitaDropShare/VitaDropShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.pedrocouto.vitadrop]
+    info:
+      path: VitaDropShare/Info.plist
+      properties:
+        CFBundleDisplayName: Enviar ao PS Vita
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 100
+              NSExtensionActivationSupportsImageWithMaxCount: 100
+              NSExtensionActivationSupportsMovieWithMaxCount: 100
   VitaDropTests:
     type: bundle.unit-test
     platform: iOS
@@ -58,6 +93,7 @@ schemes:
     build:
       targets:
         VitaDrop: all
+        VitaDropShare: all
         VitaDropTests: [test]
     test:
       config: Debug

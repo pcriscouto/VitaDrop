@@ -124,6 +124,7 @@ int vd_move_new(const char *a, const char *b) {
     return -1;
   return tracked("sceIoRename", sceIoRename(a, b));
 }
+int vd_rename_new(const char *a, const char *b) { return vd_move_new(a, b); }
 int vd_free_space(const char *p, uint64_t *bytes) {
   char volume[8] = "ux0:";
   const char *colon = strchr(p, ':');
@@ -284,6 +285,57 @@ void vd_socket_close(int s) {
     sceNetSocketClose(s);
   }
 }
+int vd_udp_open(uint16_t port, bool multicast) {
+  int s = sceNetSocket("VitaDropMDNS", SCE_NET_AF_INET, SCE_NET_SOCK_DGRAM, SCE_NET_IPPROTO_UDP);
+  if (s < 0)
+    return tracked("sceNetSocket udp", s);
+  int one = 1;
+  sceNetSetsockopt(s, SCE_NET_SOL_SOCKET, SCE_NET_SO_REUSEADDR, &one, sizeof one);
+  sceNetSetsockopt(s, SCE_NET_SOL_SOCKET, SCE_NET_SO_REUSEPORT, &one, sizeof one);
+  SceNetSockaddrIn a = {0};
+  a.sin_len = sizeof a;
+  a.sin_family = SCE_NET_AF_INET;
+  a.sin_port = sceNetHtons(port);
+  a.sin_addr.s_addr = SCE_NET_INADDR_ANY;
+  int r = sceNetBind(s, (SceNetSockaddr *)&a, sizeof a);
+  if (r < 0) {
+    sceNetSocketClose(s);
+    return tracked("sceNetBind udp", r);
+  }
+  if (multicast) {
+    SceNetIpMreq m = {0};
+    sceNetInetPton(SCE_NET_AF_INET, "224.0.0.251", &m.imr_multiaddr);
+    m.imr_interface.s_addr = SCE_NET_INADDR_ANY;
+    r = sceNetSetsockopt(s, SCE_NET_IPPROTO_IP, SCE_NET_IP_ADD_MEMBERSHIP, &m, sizeof m);
+    if (r < 0) {
+      sceNetSocketClose(s);
+      return tracked("IP_ADD_MEMBERSHIP", r);
+    }
+    int ttl = 255;
+    sceNetSetsockopt(s, SCE_NET_IPPROTO_IP, SCE_NET_IP_MULTICAST_TTL, &ttl, sizeof ttl);
+  }
+  int us = 1000000;
+  sceNetSetsockopt(s, SCE_NET_SOL_SOCKET, SCE_NET_SO_RCVTIMEO, &us, sizeof us);
+  return s;
+}
+int vd_udp_recv(int s, void *p, size_t n, uint32_t *ip, uint16_t *port) {
+  SceNetSockaddrIn a = {0};
+  unsigned len = sizeof a;
+  int r = sceNetRecvfrom(s, p, n, 0, (SceNetSockaddr *)&a, &len);
+  if (r < 0)
+    return r == (int)SCE_NET_ERROR_EAGAIN || r == (int)SCE_NET_ERROR_EWOULDBLOCK ? 0 : r;
+  *ip = a.sin_addr.s_addr;
+  *port = sceNetNtohs(a.sin_port);
+  return r;
+}
+int vd_udp_send(int s, const void *p, size_t n, uint32_t ip, uint16_t port) {
+  SceNetSockaddrIn a = {0};
+  a.sin_len = sizeof a;
+  a.sin_family = SCE_NET_AF_INET;
+  a.sin_port = sceNetHtons(port);
+  a.sin_addr.s_addr = ip;
+  return sceNetSendto(s, p, n, 0, (SceNetSockaddr *)&a, sizeof a);
+}
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -394,6 +446,11 @@ int vd_move_new(const char *a, const char *b) {
     return -1;
   return unlink(a);
 }
+int vd_rename_new(const char *a, const char *b) {
+  if (vd_file_type(b) != 0)
+    return -1;
+  return rename(a, b);
+}
 int vd_free_space(const char *p, uint64_t *bytes) {
   struct statvfs s;
   if (statvfs(p, &s) < 0)
@@ -472,5 +529,52 @@ void vd_socket_close(int s) {
     shutdown(s, SHUT_RDWR);
     close(s);
   }
+}
+int vd_udp_open(uint16_t port, bool multicast) {
+  int s = socket(AF_INET, SOCK_DGRAM, 0);
+  if (s < 0)
+    return -1;
+  int one = 1;
+  setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef SO_REUSEPORT
+  setsockopt(s, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+#endif
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(port);
+  a.sin_addr.s_addr = multicast ? htonl(INADDR_ANY) : htonl(INADDR_LOOPBACK);
+  if (bind(s, (struct sockaddr *)&a, sizeof a) < 0) {
+    close(s);
+    return -1;
+  }
+  if (multicast) {
+    struct ip_mreq m = {0};
+    inet_pton(AF_INET, "224.0.0.251", &m.imr_multiaddr);
+    m.imr_interface.s_addr = htonl(INADDR_ANY);
+    if (setsockopt(s, IPPROTO_IP, IP_ADD_MEMBERSHIP, &m, sizeof m) < 0) {
+      close(s);
+      return -1;
+    }
+  }
+  struct timeval t = {1, 0};
+  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &t, sizeof t);
+  return s;
+}
+int vd_udp_recv(int s, void *p, size_t n, uint32_t *ip, uint16_t *port) {
+  struct sockaddr_in a = {0};
+  socklen_t len = sizeof a;
+  ssize_t r = recvfrom(s, p, n, 0, (struct sockaddr *)&a, &len);
+  if (r < 0)
+    return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR ? 0 : -1;
+  *ip = a.sin_addr.s_addr;
+  *port = ntohs(a.sin_port);
+  return (int)r;
+}
+int vd_udp_send(int s, const void *p, size_t n, uint32_t ip, uint16_t port) {
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET;
+  a.sin_port = htons(port);
+  a.sin_addr.s_addr = ip;
+  return (int)sendto(s, p, n, 0, (struct sockaddr *)&a, sizeof a);
 }
 #endif

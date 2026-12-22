@@ -1,6 +1,7 @@
 #include "server.h"
 #include "domain/session.h"
 #include "infrastructure/explorer.h"
+#include "infrastructure/trash.h"
 #include <inttypes.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/ecp.h>
@@ -15,8 +16,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <time.h>
 
 #define HEADER_MAX 8192
+#ifndef VD_READ_CHUNK
+#define VD_READ_CHUNK (256 * 1024)
+#endif
 #define PAIR_LIFETIME_MS 300000
 #define CONFIRMATION_LIFETIME_MS 90000
 struct Server {
@@ -30,7 +35,7 @@ struct Server {
   pthread_mutex_t lock, operations;
   Snapshot view;
   int listener, active_socket, decision;
-  bool stop, auto_confirm;
+  bool stop, auto_confirm, listener_lost;
   uint16_t port;
   uint64_t pair_lifetime_ms;
   char fingerprint[65], secret[65], token[65];
@@ -253,6 +258,43 @@ static int token_journal(Server *s, const char *next) {
     result = 1;
   return result || vd_sync_dir(s->storage.base) < 0 ? -1 : 0;
 }
+/* Trust is the X pressed on the Vita, kept on the card so the iPhone is not
+ * asked again on every launch, and the doorbell plugin uses it as its key. It is bound to the
+ * current token by its digest: a new pairing or a revocation ends it. */
+static void token_digest(const char *token, char out[65]) {
+  unsigned char digest[32];
+  if (!valid_hex(token, 64) ||
+      mbedtls_sha256((const unsigned char *)token, 64, digest, 0)) {
+    out[0] = 0;
+    return;
+  }
+  hex_encode(digest, 32, out);
+}
+static bool trust_load(Server *s) {
+  char file[VD_PATH_MAX], stored[65] = {0}, expected[65];
+  path(s, "trust.state", file);
+  token_digest(s->token, expected);
+  int n = load_bytes(file, (unsigned char *)stored, 64);
+  return n == 64 && *expected && equal_secret(stored, expected);
+}
+static int trust_save(Server *s, bool trusted) {
+  char file[VD_PATH_MAX], digest[65];
+  path(s, "trust.state", file);
+  if (vd_size(file) >= 0 && vd_remove(file) < 0)
+    return -1;
+  if (!trusted)
+    return vd_sync_dir(s->storage.base);
+  token_digest(s->token, digest);
+  if (!*digest || save_new(file, digest, 64) < 0)
+    return -1;
+  return vd_sync_dir(s->storage.base);
+}
+/* Called with s->lock held. */
+static void set_trust_locked(Server *s, bool trusted) {
+  if (trusted) session_authorize(&s->session);
+  else session_revoke(&s->session);
+  s->view.session_active = trusted;
+}
 int server_refresh_pair(Server *s) {
   pthread_mutex_lock(&s->lock);
   int r = s->active_socket < 0 ? refresh_locked(s) : -1;
@@ -265,6 +307,12 @@ bool server_idle(Server *s) {
   pthread_mutex_unlock(&s->lock);
   return idle;
 }
+bool server_listener_lost(Server *s) {
+  pthread_mutex_lock(&s->lock);
+  bool lost = s->listener_lost;
+  pthread_mutex_unlock(&s->lock);
+  return lost;
+}
 static void hash_progress(void *context, uint64_t done, uint64_t total, bool finished) {
   Server *s = context;
   pthread_mutex_lock(&s->lock);
@@ -273,10 +321,11 @@ static void hash_progress(void *context, uint64_t done, uint64_t total, bool fin
   s->view.verify_total = total;
   pthread_mutex_unlock(&s->lock);
 }
-Server *server_create(const char *base, const char *bind_ip,
-                      const char *display_ip, uint16_t port, bool auto_confirm,
-                      uint64_t test_pair_lifetime_ms,
-                      StartupDiagnostic *diagnostic) {
+Server *server_create(const ServerOptions *o, StartupDiagnostic *diagnostic) {
+  const char *base = o->base, *bind_ip = o->bind_ip, *display_ip = o->display_ip;
+  uint16_t port = o->port;
+  bool auto_confirm = o->auto_confirm;
+  uint64_t test_pair_lifetime_ms = o->test_pair_lifetime_ms;
   const char *stage = "Memoria";
   int result = -1;
   vd_error_reset();
@@ -309,6 +358,9 @@ Server *server_create(const char *base, const char *bind_ip,
   if ((result = token_journal(s, NULL)) < 0)
     goto fail;
   s->view.paired = valid_hex(s->token, 64);
+  if (trust_load(s))
+    set_trust_locked(s, true);
+  memcpy(s->view.fingerprint, s->fingerprint, sizeof s->fingerprint);
   snprintf(s->view.ip, sizeof s->view.ip, "%s", display_ip);
   s->view.phase = VD_READY;
   snprintf(s->view.message, sizeof s->view.message, "Pronto para receber");
@@ -369,9 +421,12 @@ void server_decide(Server *s, bool yes) {
       s->decision == 0)
     s->decision = yes ? 1 : -1;
   else if (!yes && session_is_authorized(&s->session)) {
-    session_revoke(&s->session);
-    s->view.session_active = false;
+    set_trust_locked(s, false);
     // A request that already began may finish its current durable operation.
+    pthread_mutex_unlock(&s->lock);
+    if (trust_save(s, false) < 0)
+      phase(s, VD_ERROR, "Acesso revogado, mas nao foi possivel gravar no cartao", NULL);
+    return;
   }
   pthread_mutex_unlock(&s->lock);
 }
@@ -484,7 +539,7 @@ static void result(Connection *c, int code, const Transfer *t) {
 }
 static void reject_confirmation(Connection *c, int decision) {
   response(c, 403, decision < 0 ? "{\"error\":\"confirmation_rejected\"}"
-                                : "{\"error\":\"confirmation_expired\"}");
+                             : "{\"error\":\"confirmation_expired\"}");
 }
 static bool copy_header(char *dst, size_t cap, const char *value) {
   if (*dst || strlen(value) >= cap || !*value)
@@ -593,12 +648,17 @@ static void handle_pair(Server *s, Connection *c, Request *r) {
     result(c, 500, NULL);
     return;
   }
+  // The X just pressed is the trust: the new iPhone starts with access.
   pthread_mutex_lock(&s->lock);
-  session_revoke(&s->session);
-  s->view.session_active = false;
   strcpy(s->token, token);
   s->view.paired = true;
+  set_trust_locked(s, true);
   pthread_mutex_unlock(&s->lock);
+  if (trust_save(s, true) < 0) {
+    pthread_mutex_lock(&s->lock);
+    set_trust_locked(s, false);
+    pthread_mutex_unlock(&s->lock);
+  }
   char body[90];
   snprintf(body, sizeof body, "{\"token\":\"%s\"}", token);
   response(c, 200, body);
@@ -635,28 +695,37 @@ static void handle_session(Server *s, Connection *c, Request *r) {
         return;
       }
       pthread_mutex_lock(&s->lock);
-      session_authorize(&s->session);
-      s->view.session_active = true;
+      set_trust_locked(s, true);
       pthread_mutex_unlock(&s->lock);
+      if (trust_save(s, true) < 0) {
+        result(c, 500, NULL);
+        return;
+      }
     }
     response(c, 200, "{\"active\":true}");
     return;
   }
   if (!strcmp(r->method, "DELETE")) {
     pthread_mutex_lock(&s->lock);
-    session_revoke(&s->session);
-    s->view.session_active = false;
+    set_trust_locked(s, false);
     pthread_mutex_unlock(&s->lock);
+    if (trust_save(s, false) < 0) {
+      result(c, 500, NULL);
+      return;
+    }
     response(c, 200, "{\"active\":false}");
     return;
   }
   result(c, 400, NULL);
 }
+/* The background core lives inside SceShell's memory and uses smaller buffers. */
+#ifndef VD_PIPE_CHUNK
 #define VD_PIPE_CHUNK (1024u * 1024u)
+#endif
 /* Two buffers handed between the network thread and a writer thread. */
 typedef struct {
   StorageBlock *block;
-  unsigned char buffer[2][VD_PIPE_CHUNK];
+  unsigned char *buffer[2];
   size_t length[2];
   bool full[2], done, failed, threaded;
   pthread_mutex_t lock;
@@ -744,6 +813,13 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
   // its own megabyte buffer. TLS hands over at most 16 KiB per record, and the
   // card is far faster with megabyte writes.
   static Pipe pipe;
+  pipe.buffer[0] = malloc(2 * VD_PIPE_CHUNK);
+  if (!pipe.buffer[0]) {
+    storage_abort_block(&block);
+    result(c, 500, NULL);
+    return;
+  }
+  pipe.buffer[1] = pipe.buffer[0] + VD_PIPE_CHUNK;
   pipe_start(&pipe, &block);
   int slot = 0;
   bool lost = false;
@@ -765,6 +841,7 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
     slot ^= 1;
   }
   bool failed = pipe_finish(&pipe);
+  free(pipe.buffer[0]);
   if (lost) {
     storage_abort_block(&block);
     phase(s, VD_ERROR, "Envio interrompido. Pode retomar.", t);
@@ -782,6 +859,42 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
         code == 200 ? "Recebendo arquivo" : "Falha ao salvar progresso", t);
   result(c, code, t);
 }
+/* GET lists, POST trashes X-Remote-Path under X-Operation-ID, DELETE empties;
+ * POST and DELETE on /v2/trash/<id> restore and remove one item. */
+static void handle_trash(Server *s, Connection *c, Request *r) {
+  const char *id = r->path + strlen("/v2/trash");
+  uint64_t now = (uint64_t)time(NULL), skip = 0;
+  int code = 400;
+  c->deadline = vd_now_ms() + 120000;
+  if (r->length || (*id && (*id != '/' || !valid_hex(id + 1, 32)))) {
+    result(c, 400, NULL);
+    return;
+  }
+  if (*id) {
+    if (!strcmp(r->method, "POST")) code = trash_restore(&s->storage, id + 1);
+    else if (!strcmp(r->method, "DELETE")) code = trash_remove(&s->storage, id + 1);
+  } else if (!strcmp(r->method, "GET")) {
+    char body[8192];
+    if (!*r->offset || (parse_u64(r->offset, &skip) && skip < 1000000)) {
+      if (!skip) trash_purge(&s->storage, now);
+      code = trash_list(&s->storage, (unsigned)skip, now, body, sizeof body);
+    }
+    if (code == 200) {
+      response(c, 200, body);
+      return;
+    }
+  } else if (!strcmp(r->method, "DELETE")) code = trash_empty(&s->storage);
+  else if (!strcmp(r->method, "POST")) {
+    char remote[VD_PATH_MAX];
+    int n = hex_decode(r->remote_path, (unsigned char *)remote, sizeof remote - 1);
+    if (n > 0 && !memchr(remote, 0, n)) {
+      remote[n] = 0;
+      code = trash_put(&s->storage, r->operation_id, remote, now);
+    }
+  }
+  if (code == 200) response(c, 200, "{\"complete\":true}");
+  else result(c, code, NULL);
+}
 static void handle(Server *s, Connection *c, Request *r) {
   if (!strcmp(r->path, "/v1/pair")) {
     handle_pair(s, c, r);
@@ -798,6 +911,10 @@ static void handle(Server *s, Connection *c, Request *r) {
   bool v2 = !strncmp(r->path, "/v2/", 4);
   if (v2 && !session_active(s)) {
     response(c, 403, "{\"error\":\"session_required\"}");
+    return;
+  }
+  if (!strcmp(r->path, "/v2/trash") || !strncmp(r->path, "/v2/trash/", 10)) {
+    handle_trash(s, c, r);
     return;
   }
   if (!strcmp(r->path, "/v2/directories")) {
@@ -845,9 +962,9 @@ static void handle(Server *s, Connection *c, Request *r) {
     } else if (!strcmp(r->path, "/v2/read") && !strcmp(r->method, "GET")) {
       uint64_t offset;
       if (!parse_u64(r->offset, &offset) || offset > VD_MAX_FILE) { result(c, 400, NULL); return; }
-      unsigned char *bytes = malloc(256 * 1024);
+      unsigned char *bytes = malloc(VD_READ_CHUNK);
       if (!bytes) { result(c, 500, NULL); return; }
-      int count = explorer_read(&s->storage, remote, offset, bytes, 256 * 1024);
+      int count = explorer_read(&s->storage, remote, offset, bytes, VD_READ_CHUNK);
       if (count < 0) { free(bytes); result(c, 404, NULL); return; }
       char header[200];
       int written = snprintf(header, sizeof header,
@@ -1024,6 +1141,11 @@ int server_move_last(Server *s, const char *id, const char *directory) {
   return code;
 }
 void server_run(Server *s) {
+  unsigned failures = 0;
+  // On the server's own thread: expired folders can take a while.
+  pthread_mutex_lock(&s->operations);
+  trash_purge(&s->storage, (uint64_t)time(NULL));
+  pthread_mutex_unlock(&s->operations);
   for (;;) {
     pthread_mutex_lock(&s->lock);
     bool stopping = s->stop;
@@ -1033,9 +1155,15 @@ void server_run(Server *s) {
       break;
     int fd = vd_accept(listener);
     if (fd < 0) {
-      vd_sleep_ms(20);
+      if (++failures == 50) {
+        pthread_mutex_lock(&s->lock);
+        s->listener_lost = true;
+        pthread_mutex_unlock(&s->lock);
+      }
+      vd_sleep_ms(failures < 50 ? 20 : 500);
       continue;
     }
+    failures = 0;
     pthread_mutex_lock(&s->lock);
     if (s->stop) {
       pthread_mutex_unlock(&s->lock);

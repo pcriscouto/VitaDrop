@@ -22,6 +22,8 @@ int vd_mkdir(const char *path);
 int vd_remove(const char *path);
 int vd_rmdir(const char *path);
 int vd_move_new(const char *source, const char *destination);
+/* Same volume, files or folders, never over something that exists. */
+int vd_rename_new(const char *source, const char *destination);
 int vd_free_space(const char *path, uint64_t *bytes);
 int vd_random(void *buffer, size_t size);
 uint64_t vd_now_ms(void);
@@ -36,6 +38,12 @@ int vd_recv(int socket, void *data, size_t size);
 int vd_send(int socket, const void *data, size_t size);
 void vd_socket_close(int socket);
 int vd_ip_address(char out[16]);
+/* UDP for the mDNS responder. With multicast, the socket joins 224.0.0.251.
+ * Receives wait at most about one second and return 0 on timeout. Addresses
+ * are IPv4 in network byte order. */
+int vd_udp_open(uint16_t port, bool multicast);
+int vd_udp_recv(int socket, void *data, size_t size, uint32_t *from_ip, uint16_t *from_port);
+int vd_udp_send(int socket, const void *data, size_t size, uint32_t ip, uint16_t port);
 typedef struct {
   char name[256];
   uint64_t size;

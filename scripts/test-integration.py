@@ -2,9 +2,11 @@
 """Exercise the original receiver over TLS and optionally run the actual iOS client."""
 import argparse
 import hashlib
+import hmac
 import http.client
 import json
 import os
+import random
 from pathlib import Path
 import select
 import socket
@@ -34,11 +36,13 @@ class Receiver:
         self.token = None
         self.log = directory / "server.log"
 
-    def start(self, ttl=None):
+    def start(self, ttl=None, mdns=None):
         with self.log.open("ab") as log:
             command = [str(ROOT / "build/host/vitadrop-host"), "--data", str(self.directory), "--port", str(self.port), "--auto-confirm"]
             if ttl is not None:
                 command.extend(["--pair-ttl-ms", str(ttl)])
+            if mdns is not None:
+                command.extend(["--mdns-port", str(mdns)])
             self.process = subprocess.Popen(
                 command,
                 stdout=subprocess.PIPE, stderr=log, text=True,
@@ -118,7 +122,9 @@ def test_session(directory):
         receiver.request("GET", "/v2/session", expected=403)
         receiver.pair()
         path = "/v2/transfers/" + "c" * 32
-        receiver.request("GET", path, expected=403)
+        # The X pressed to pair is the trust: no second confirmation is needed.
+        assert receiver.request("GET", "/v2/session")["active"]
+        receiver.request("GET", path, expected=404)
         assert receiver.request("POST", "/v2/session")["active"]
         folder = directory / "explorer" / "ux0" / "data"
         folder.mkdir(parents=True)
@@ -126,6 +132,9 @@ def test_session(directory):
             (folder / f"Folder{i:02}").mkdir()
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
+        # The receiver's own state is out of reach, even for a trusted iPhone.
+        for name in ("client.tokens", "trust.state", "core.armed", "core.ready", "core.retry", "core.rung", "core.log", "trash"):
+            receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})
         assert len(tail["entries"]) == 3 and not tail["more"]
@@ -231,11 +240,18 @@ def test_session(directory):
         assert receiver.request("POST", "/v2/session")["active"]
         receiver.stop()
         receiver.start()
+        # Trust survives a restart of the receiver.
+        assert receiver.request("GET", "/v2/session")["active"]
+        assert receiver.request("GET", path)["complete"]
+        # So does a revocation, until someone presses X again.
+        assert not receiver.request("DELETE", "/v2/session")["active"]
+        receiver.stop()
+        receiver.start()
         assert not receiver.request("GET", "/v2/session")["active"]
         receiver.request("GET", path, expected=403)
         assert receiver.request("POST", "/v2/session")["active"]
         assert receiver.request("GET", path)["complete"]
-        print("PASS host: v2 sessions, automatic delivery, revocation and restart", flush=True)
+        print("PASS host: persistent trust, automatic delivery, revocation and restart", flush=True)
     finally:
         receiver.stop()
 
@@ -439,6 +455,272 @@ def test_ios_ui(directory, simulator):
                     source.unlink()
 
 
+def test_trash(directory):
+    receiver = Receiver(directory, 0)
+    receiver.start()
+    try:
+        receiver.pair()
+        root = directory / "explorer" / "ux0"
+        games = root / "data" / "Jogos" / "Aventura"
+        (games / "deep" / "er").mkdir(parents=True)
+        (games / "a.bin").write_bytes(b"a" * 1000)
+        (games / "deep" / "er" / "b.bin").write_bytes(b"b")
+        (root / "data" / "nota.txt").write_bytes(b"nota")
+        encoded = lambda path: path.encode().hex()
+        def put(path, ident, expected=200):
+            return receiver.request("POST", "/v2/trash", headers={"X-Remote-Path": encoded(path), "X-Operation-ID": ident}, expected=expected)
+        def listed(target=receiver):
+            items, skip = [], 0
+            while True:
+                page = target.request("GET", "/v2/trash", headers={"X-Offset": str(skip)})
+                items += page["entries"]
+                if not page["more"]:
+                    return {bytes.fromhex(i["pathHex"]).decode(): i for i in items}
+                skip = page["next"]
+        ident = lambda n: f"{n:032x}"
+        assert listed() == {}
+        # A file, retried after a lost reply, then restored to the same place.
+        put("ux0:/data/nota.txt", ident(1))
+        put("ux0:/data/nota.txt", ident(1))
+        assert not (root / "data" / "nota.txt").exists()
+        item = listed()["ux0:/data/nota.txt"]
+        assert item["size"] == 4 and item["days"] == 7 and not item["directory"]
+        put("ux0:/data/other.txt", ident(1), expected=409)
+        receiver.request("POST", "/v2/trash/" + ident(1))
+        assert (root / "data" / "nota.txt").read_bytes() == b"nota" and listed() == {}
+        receiver.request("POST", "/v2/trash/" + ident(1), expected=404)
+        # A whole folder moves at once and comes back even if its parent is gone.
+        put("ux0:/data/Jogos/Aventura", ident(2))
+        (root / "data" / "Jogos").rmdir()
+        receiver.stop(); receiver.start()
+        assert listed()["ux0:/data/Jogos/Aventura"]["directory"]
+        receiver.request("POST", "/v2/trash/" + ident(2))
+        assert (games / "deep" / "er" / "b.bin").read_bytes() == b"b"
+        # Never over something that took its place.
+        put("ux0:/data/nota.txt", ident(3))
+        (root / "data" / "nota.txt").write_bytes(b"nova")
+        receiver.request("POST", "/v2/trash/" + ident(3), expected=409)
+        assert (root / "data" / "nota.txt").read_bytes() == b"nova"
+        # Roots, the receiver's own folders and the trash itself are off limits.
+        (root / "app").mkdir()
+        (root / "data" / "VitaDrop" / "received").mkdir()
+        for path in ("ux0:/data", "ux0:/app", "ux0:/data/VitaDrop", "ux0:/data/VitaDrop/received", "ux0:/data/VitaDrop/trash", "ux0:/data/VitaDrop/state", "ux0:"):
+            put(path, ident(4), expected=403)
+        put("ux0:/data/nada", ident(4), expected=404)
+        put("ux0:/data/nota.txt", "zz", expected=400)
+        # Pages, one removal for good, then everything.
+        for i in range(20):
+            (root / "data" / f"t{i}.bin").write_bytes(b"x")
+            put(f"ux0:/data/t{i}.bin", ident(100 + i))
+        assert len(listed()) == 21
+        receiver.request("DELETE", "/v2/trash/" + ident(100))
+        assert len(listed()) == 20
+        put("ux0:/data/Jogos/Aventura", ident(5))
+        # Emptying stays inside the trash.
+        outside = {p: p.read_bytes() for p in directory.rglob("*") if p.is_file() and "trash" not in str(p.relative_to(directory)) and p.suffix != ".log"}
+        receiver.request("DELETE", "/v2/trash")
+        assert all(p.read_bytes() == data for p, data in outside.items()) and outside
+        assert listed() == {} and not list((root / "data" / "VitaDrop" / "trash").iterdir())
+        # Seven days: age the notes on disk, as the clock would.
+        now = int(time.time())
+        for n, age in ((6, 8), (7, 5), (8, None)):
+            (root / "data" / f"e{n}.bin").write_bytes(b"x")
+            put(f"ux0:/data/e{n}.bin", ident(n))
+            stamp = 0 if age is None else now - age * 86400
+            (directory / "state" / ("trash-" + ident(n))).write_text(f"VDT1\n{stamp}\nux0:/data/e{n}.bin\n")
+        receiver.stop(); receiver.start()
+        left = listed()
+        # The one with no valid date starts its seven days now.
+        assert {k: v["days"] for k, v in left.items()} == {"ux0:/data/e7.bin": 2, "ux0:/data/e8.bin": 7}
+        assert not (root / "data" / "VitaDrop" / "trash" / ident(6)).exists()
+        print("PASS host: trash moves, restores, protects, pages and expires", flush=True)
+    finally:
+        receiver.stop()
+
+
+def mdns_query(port, names):
+    """Sends a legacy unicast DNS-SD query and returns the decoded records."""
+    import struct
+    def encode(name):
+        return b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0"
+    def decode(packet, at):
+        labels, jumped, end = [], False, None
+        while True:
+            n = packet[at]
+            if n & 0xC0 == 0xC0:
+                if not jumped:
+                    end = at + 2
+                at, jumped = ((n & 0x3F) << 8) | packet[at + 1], True
+                continue
+            at += 1
+            if not n:
+                break
+            labels.append(packet[at:at + n].decode())
+            at += n
+        return ".".join(labels), (end if jumped else at)
+    query = struct.pack(">HHHHHH", 0x1234, 0, len(names), 0, 0, 0)
+    for name, kind in names:
+        query += encode(name) + struct.pack(">HH", kind, 1)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.settimeout(3)
+        udp.sendto(query, ("127.0.0.1", port))
+        packet, _ = udp.recvfrom(1500)
+    ident, flags, questions, answers = struct.unpack(">HHHH", packet[:8])
+    assert ident == 0x1234 and flags & 0x8000 and questions == len(names)
+    at = 12
+    for _ in range(questions):
+        _, at = decode(packet, at)
+        at += 4
+    records = {}
+    for _ in range(answers):
+        name, at = decode(packet, at)
+        kind, klass, ttl, length = struct.unpack(">HHIH", packet[at:at + 10])
+        at += 10
+        data = packet[at:at + length]
+        assert ttl <= 10 and klass == 1, "legacy answers use short TTLs and no cache-flush"
+        if kind == 12:
+            value = decode(packet, at)[0]
+        elif kind == 33:
+            value = (struct.unpack(">H", data[4:6])[0], decode(packet, at + 6)[0])
+        elif kind == 16:
+            value, i = [], 0
+            while i < len(data):
+                value.append(data[i + 1:i + 1 + data[i]].decode())
+                i += 1 + data[i]
+        elif kind == 1:
+            value = socket.inet_ntoa(data)
+        records[(name, kind)] = value
+        at += length
+    return records
+
+
+def answers(port, service):
+    try:
+        return (service, 12) in mdns_query(port, [(service, 12)])
+    except (socket.timeout, AssertionError):
+        return False
+
+
+def wait_for(condition, timeout=10):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def port_open(port):
+    with socket.socket() as probe:
+        probe.settimeout(0.3)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def test_discovery(directory):
+    # Bonjour: found by type, identified by fingerprint, resolved to the port.
+    port = available_port()
+    app = Receiver(directory, 0)
+    app.start(mdns=port)
+    try:
+        service = "_vitadrop._tcp.local"
+        records = mdns_query(port, [(service, 12)])
+        instance = records[(service, 12)]
+        assert instance.startswith("PS Vita (") and instance.endswith("._vitadrop._tcp.local")
+        assert f"fp={app.fields['fp']}" in records[(instance, 16)]
+        assert f"at=127.0.0.1:{app.port}" in records[(instance, 16)]
+        srv_port, host = records[(instance, 33)]
+        assert srv_port == app.port and records[(host, 1)] == "127.0.0.1"
+        assert mdns_query(port, [(host, 1)])[(host, 1)] == "127.0.0.1"
+        # Anyone on the network can send garbage to this port.
+        noise = random.Random(7)
+        valid = b"\0\1\0\0\0\1\0\0\0\0\0\0\x09_vitadrop\x04_tcp\x05local\0\0\x0c\0\1"
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+            for i in range(3000):
+                packet = bytearray(valid + noise.randbytes(noise.randrange(40)) if i % 2 else noise.randbytes(noise.randrange(1500)))
+                for _ in range(noise.randrange(6)):
+                    if packet:
+                        packet[noise.randrange(len(packet))] = noise.choice((0, 0x3F, 0xC0, 0xFF, noise.randrange(256)))
+                udp.sendto(bytes(packet), ("127.0.0.1", port))
+                if i % 50 == 0:
+                    time.sleep(0.005)
+        assert wait_for(lambda: answers(port, service)), "Bonjour stopped answering after malformed packets"
+        print("PASS host: Bonjour discovery, malformed packets survived", flush=True)
+    finally:
+        app.stop()
+
+
+def test_doorbell(directory):
+    app = Receiver(directory, 0)
+    app.start()
+    app.pair()
+    port = available_port()
+    log = (directory / "bell.log").open("ab")
+    bell = subprocess.Popen([str(ROOT / "build/host/vitadrop-host"), "--data", str(directory), "--doorbell", str(port)],
+                            stdout=subprocess.PIPE, stderr=log, text=True)
+    udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.settimeout(1)
+    udp.connect(("127.0.0.1", port))
+
+    def ask(message):
+        udp.send(message)
+        try:
+            return udp.recv(200)
+        except socket.timeout:
+            return None
+
+    def proof(token, challenge):
+        key = hashlib.sha256(token.encode()).hexdigest().encode()
+        return b"VDRB1!" + hmac.new(key, b"VitaDrop doorbell" + challenge, hashlib.sha256).digest()
+
+    def challenge():
+        reply = ask(b"VDRB1?")
+        assert len(reply) == 22 and reply[:6] == b"VDRB1N"
+        return reply[6:]
+
+    def opened():
+        return bool(select.select([bell.stdout], [], [], 0.3)[0]) and bell.stdout.readline() == "OPEN\n"
+
+    try:
+        assert bell.stdout.readline().startswith("BELL ")
+        assert ask(proof(app.token, bytes(16))) is None, "rang without a challenge"
+        first = challenge()
+        assert first != challenge(), "a challenge was repeated"
+        assert ask(proof("0" * 64, challenge())) is None and not opened(), "a stranger rang"
+        # A game is open: say so and leave it alone.
+        (directory / "busy").touch()
+        assert ask(proof(app.token, challenge())) == b"VDRB1=B" and not opened()
+        (directory / "busy").unlink()
+        good = proof(app.token, challenge())
+        assert ask(good) == b"VDRB1=A" and opened(), "the trusted iPhone could not ring"
+        assert ask(good) is None, "a recorded ring worked twice"
+        # Ringing again while the app starts must not launch it twice.
+        assert ask(proof(app.token, challenge())) == b"VDRB1=A" and not opened()
+        noise = random.Random(11)
+        for i in range(3000):
+            udp.send((b"VDRB1" if i % 2 else b"") + noise.randbytes(noise.randrange(1, 1400)))
+            if i % 50 == 0:
+                time.sleep(0.005)
+        udp.close()
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.settimeout(1)
+        udp.connect(("127.0.0.1", port))
+        # Revoked on the Vita: the key is gone and so is the bell.
+        app.request("DELETE", "/v2/session")
+        assert ask(proof(app.token, challenge())) is None
+        assert bell.poll() is None
+        print("PASS host: doorbell opens the app once, only for the trusted iPhone", flush=True)
+    finally:
+        app.stop()
+        udp.close()
+        bell.terminate()
+        bell.wait(timeout=10)
+        bell.stdout.close()
+        log.close()
+        bad = (directory / "bell.log").read_text(errors="replace")
+        if "AddressSanitizer" in bad or "runtime error:" in bad:
+            raise AssertionError(f"Doorbell sanitizer detected an error: {bad[-3000:]}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--simulator", help="iOS simulator UUID, omit for host-only testing")
@@ -461,6 +743,12 @@ def main():
         test_host(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-session-", dir=ROOT / "build") as temporary:
         test_session(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-trash-", dir=ROOT / "build") as temporary:
+        test_trash(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-discovery-", dir=ROOT / "build") as temporary:
+        test_discovery(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-doorbell-", dir=ROOT / "build") as temporary:
+        test_doorbell(Path(temporary))
     if args.simulator:
         with tempfile.TemporaryDirectory(prefix="vitadrop-ios-", dir=ROOT / "build") as temporary:
             test_ios(Path(temporary), args.simulator, args.size)

@@ -45,6 +45,104 @@ final class IntegrationTests: XCTestCase {
         XCTAssertEqual(restored.first?.items[2].record?.destination, "ux0:/data/Jogos/Aventura")
     }
 
+    /// A console that is away, then back.
+    private actor Presence { var away = true; func set(_ value: Bool) { away = value }; func check() throws { if away { throw URLError(.cannotConnectToHost) } } }
+    private struct ScriptedRemote: VitaRemote {
+        let presence: Presence
+        func authorize() async throws -> any VitaRemote { try await presence.check(); return self }
+        func sendResuming(_ record: TransferRecord, file: URL, progress: @escaping @Sendable (RemoteStatus) async -> Void) async throws -> RemoteStatus {
+            try await presence.check()
+            return RemoteStatus(offset: record.size, size: record.size, complete: true)
+        }
+        func makeDirectory(_ path: String) async throws {}
+        func directories(_ path: String, offset: Int) async throws -> DirectoryPage { DirectoryPage(entries: [], next: 0, more: false) }
+        func fileInfo(_ path: String) async throws -> RemoteFileInfo { throw TransferError.remote(404) }
+        func discardPreservingDelivery(_ record: TransferRecord) async throws {}
+        func relocate(_ record: TransferRecord, to location: String) async throws {}
+    }
+
+    @MainActor
+    func testQueueWaitsForTheVita() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("a.bin")
+        try Data("a".utf8).write(to: source)
+        let device = PairedDevice(host: "192.168.0.2", port: 1, fingerprint: String(repeating: "a", count: 64), token: "t")
+        let presence = Presence()
+        func settle(_ model: BatchViewModel) async throws { while model.busy { try await Task.sleep(for: .milliseconds(20)) } }
+        let model = BatchViewModel(device: device, root: root, remote: ScriptedRemote(presence: presence))
+        var lost = 0
+        model.onUnreachable = { lost += 1 }
+        model.add([source]); try await settle(model)
+        let id = try XCTUnwrap(model.batches.first?.id)
+        XCTAssertNil(model.firstQueued, "Nothing is queued before the person sends it")
+        model.send(id); try await settle(model)
+        XCTAssertEqual(model.firstQueued?.id, id)
+        XCTAssertEqual(lost, 1)
+        // The app closes and reopens: the request to send is still there.
+        let reopened = BatchViewModel(device: device, root: root, remote: ScriptedRemote(presence: presence))
+        await reopened.load()
+        XCTAssertEqual(reopened.firstQueued?.id, id)
+        await presence.set(false)
+        reopened.send(id); try await settle(reopened)
+        XCTAssertNil(reopened.firstQueued)
+        XCTAssertEqual(reopened.batches.first?.finished, 1)
+        // Leaving the queue is remembered as well.
+        await presence.set(true)
+        model.send(id); try await settle(model)
+        model.leaveQueue(id)
+        XCTAssertNil(model.firstQueued)
+        // Batches saved by earlier versions have no such field.
+        let old = Data(#"{"id":"x","destination":"d","fingerprint":"f","items":[]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(TransferBatch.self, from: old).queued)
+    }
+
+    @MainActor
+    func testSharedFilesJoinTheQueue() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = SharedInbox(root: root.appendingPathComponent("Inbox"))
+        XCTAssertEqual(inbox.waiting(), [])
+        let source = root.appendingPathComponent("a.bin")
+        try Data("a".utf8).write(to: source)
+        let folder = try inbox.begin()
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: folder)
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: folder)
+        XCTAssertEqual(inbox.waiting(), [], "a share still being copied was offered")
+        XCTAssertEqual(inbox.waiting(now: .now.addingTimeInterval(90_000)), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path), "an abandoned share was kept")
+        let second = try inbox.begin()
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: second)
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: second)
+        try inbox.commit(second)
+        let entry = try XCTUnwrap(inbox.waiting().first)
+        // Whatever comes out of safeName, the importer must accept.
+        for name in ["", "...", ".oculto", "a/b", " x ", "tab\tulado.txt", String(repeating: "ç", count: 200) + ".vpk",
+                     "x." + String(repeating: "y", count: 200), "fim."] {
+            let named = root.appendingPathComponent("nomes").appendingPathComponent(SharedInbox.safeName(name))
+            try FileManager.default.createDirectory(at: named.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("n".utf8).write(to: named)
+            XCTAssertNoThrow(try LocalFileImporter.importFile(named, into: root), name)
+        }
+        let device = PairedDevice(host: "192.168.0.2", port: 1, fingerprint: String(repeating: "a", count: 64), token: "t")
+        let presence = Presence()
+        await presence.set(false)
+        let model = BatchViewModel(device: device, root: root, remote: ScriptedRemote(presence: presence))
+        func settle() async throws { while model.busy { try await Task.sleep(for: .milliseconds(20)) } }
+        model.receive(entry, from: inbox) { XCTFail("refused") }; try await settle()
+        XCTAssertEqual(model.firstQueued?.items.map(\.relativePath), ["Fatura- junho (2).pdf", "Fatura- junho.pdf"])
+        XCTAssertEqual(inbox.waiting(), [])
+        model.send(entry.lastPathComponent, automatic: true); try await settle()
+        XCTAssertEqual(model.batches.first?.finished, 2)
+        // The same share again, as after a crash before it was removed.
+        try FileManager.default.createDirectory(at: entry, withIntermediateDirectories: true)
+        model.receive(entry, from: inbox) { XCTFail("refused") }; try await settle()
+        XCTAssertEqual(model.batches.count, 1)
+        XCTAssertEqual(inbox.waiting(), [])
+    }
+
     @MainActor
     private func exerciseQueue(device: PairedDevice, client: TransferClient) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -176,8 +274,26 @@ final class IntegrationTests: XCTestCase {
         try await RemoteTreeOperation(client: managed).execute(operation: "delete", source: copiedFolder, target: nil)
         do { _ = try await managed.directories(copiedFolder); XCTFail("Deleted directory remains") }
         catch TransferError.remote(404) {}
+        // The trash, from the same client the screens use.
+        let trashID = "0f0e0d0c0b0a09080706050403020100"
+        try await managed.moveToTrash(folder, id: trashID)
+        do { _ = try await managed.directories(folder); XCTFail("Trashed folder remains") }
+        catch TransferError.remote(404) {}
+        let trashed = try await managed.trash()
+        XCTAssertEqual(trashed.first?.path, folder)
+        XCTAssertEqual(trashed.first?.days, 7)
+        try await managed.restoreTrashed(trashID)
+        let restored = try await managed.fileInfo(moved)
+        XCTAssertEqual(restored.sha256, managedRecord.sha256)
+        let empty = try await managed.trash()
+        XCTAssertTrue(empty.isEmpty)
         // Send a complete tree through the actual queue controller, including pending conflicts.
         try await exerciseQueue(device: device, client: managed)
+        let proven = try await managed.provesIdentity()
+        XCTAssertTrue(proven)
+        let impostor = PairedDevice(host: device.host, port: device.port, fingerprint: String(repeating: "1", count: 64), token: device.token)
+        do { _ = try await TransferClient(device: impostor).provesIdentity(); XCTFail("Another certificate was accepted") }
+        catch { XCTAssertFalse(TransferError.isUnreachable(error), "An impostor must not look like a console that is away") }
         try await managed.endSession()
         do { _ = try await managed.directories(folder); XCTFail("Revoked session accepted") }
         catch TransferError.denied("session_required") {}

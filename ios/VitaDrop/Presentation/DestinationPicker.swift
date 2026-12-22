@@ -12,6 +12,7 @@ struct DestinationPicker: View {
     @State private var busy = false
     @State private var error: String?
     @State private var creating = false
+    @State private var showingTrash = false
     @State private var folderName = ""
     @State private var selectedFile: RemoteEntry?
     @State private var next = 0
@@ -100,6 +101,11 @@ struct DestinationPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                if management {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Lixeira", systemImage: "trash") { showingTrash = true }
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Nova pasta", systemImage: "folder.badge.plus") {
                         folderName = ""; creating = true
@@ -115,6 +121,7 @@ struct DestinationPicker: View {
                     .frame(maxWidth: .infinity)
                     .background(.bar) }
             }
+            .sheet(isPresented: $showingTrash) { TrashView(device: device) { Task { await load() } } }
             .sheet(item: $selectedFile) { entry in
                 RemoteFileActions(device: device, source: current + "/" + entry.name, entry: entry) { Task { await load() } }
             }
