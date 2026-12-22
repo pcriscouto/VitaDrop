@@ -42,7 +42,7 @@ As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro
 ## Próximos passos, em ordem
 
 1. Passar pelo portão acima.
-2. Extensão Compartilhar, ligada à fila que já existe. **Feita e testada no simulador;** falta instalar no iPhone.
+2. Extensão Compartilhar, ligada à fila que já existe. **Feita;** passou no iPhone e no Vita em 22/12/2026 (iPhone 0.4.0, Vita 1.34).
 3. Instalar VPK pelo iPhone, **sempre com confirmação**: um VPK pode pedir acesso total ao console.
 4. Cópias de saves. Os saves são cifrados e presos ao console e à conta, e não podem ser copiados com o jogo aberto. Precisam de uma prova própria.
 
