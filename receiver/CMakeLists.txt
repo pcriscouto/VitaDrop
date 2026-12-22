@@ -21,7 +21,7 @@ if(VD_VITA)
     # Full access: the console's installer answers to nothing less.
     vita_create_self(VitaDrop.self VitaDrop UNSAFE)
     # The background core ships inside the VPK so it can be copied to ur0:tai.
-    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.40 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
+    vita_create_vpk(VitaDrop.vpk VDROP0001 VitaDrop.self VERSION 01.41 NAME "VitaDrop" FILE assets/landscape.png landscape.png assets/logo.png logo.png assets/sce_sys/icon0.png sce_sys/icon0.png assets/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png assets/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png assets/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml "${CMAKE_CURRENT_BINARY_DIR}/vitadrop_core.suprx" vitadrop_core.suprx)
 
     # VitaDrop Core: a doorbell inside SceShell. Small on purpose; the build
     # fails if it grows (scripts/check-core-imports.py).

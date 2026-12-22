@@ -80,7 +80,9 @@ int vd_open(const char *p, int f) {
     m |= SCE_O_EXCL;
   if (f & VD_TRUNCATE)
     m |= SCE_O_TRUNC;
-  return tracked("sceIoOpen", sceIoOpen(p, m, f & VD_PUBLIC ? 0777 : 0600));
+  /* Full-access homebrew must grant the system read and write as well: without
+   * them the console refuses to create the file (80010016, on 1.40). */
+  return tracked("sceIoOpen", sceIoOpen(p, m, f & VD_PUBLIC ? 0777 : 0606));
 }
 int vd_read(int fd, void *p, size_t n) {
   return tracked("sceIoRead", sceIoRead(fd, p, n));

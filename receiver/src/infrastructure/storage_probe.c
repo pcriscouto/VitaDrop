@@ -22,14 +22,14 @@ static void probe_volume(FILE *report, const char *root) {
     return;
   snprintf(parent, sizeof parent, "%s/data", root);
   snprintf(dir, sizeof dir, "%.96s/.vitadrop-probe-%08X", parent, nonce);
-  int created = sceIoMkdir(dir, 0700);
+  int created = sceIoMkdir(dir, 0777);
   fprintf(report, "%s mkdir=%08X\n", root, (unsigned)created);
   if (created < 0)
     return;
   snprintf(first, sizeof first, "%s/test.bin", dir);
   snprintf(second, sizeof second, "%s/renamed.bin", dir);
   static const char payload[] = "VitaDrop synthetic probe v1";
-  int fd = sceIoOpen(first, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_EXCL, 0600);
+  int fd = sceIoOpen(first, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_EXCL, 0606);
   int write_result = fd, sync_result = fd;
   if (fd >= 0) {
     write_result = sceIoWrite(fd, payload, sizeof payload);

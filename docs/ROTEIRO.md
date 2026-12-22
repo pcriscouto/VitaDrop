@@ -44,7 +44,7 @@ As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro
 
 1. Passar pelo portão acima.
 2. Extensão Compartilhar, ligada à fila que já existe. **Feita;** passou no iPhone e no Vita em 22/12/2026 (iPhone 0.4.0, Vita 1.34).
-3. Instalar VPK pelo iPhone, **sempre com confirmação**: um VPK pode pedir acesso total ao console. **Implementada e testada no Mac (Vita 1.40, iPhone 0.5.0);** falta o teste no console.
+3. Instalar VPK pelo iPhone, **sempre com confirmação**: um VPK pode pedir acesso total ao console. **Implementada e testada no Mac (Vita 1.41, iPhone 0.5.0);** falta o teste no console. A 1.40 não conseguia criar arquivos no cartão.
 4. Cópias de saves. Os saves são cifrados e presos ao console e à conta, e não podem ser copiados com o jogo aberto. Precisam de uma prova própria.
 
 A ordem mudou em relação à primeira versão da proposta: a extensão Compartilhar e a instalação vêm antes da integração com o app Arquivos, porque resolvem o uso diário com muito menos código.
