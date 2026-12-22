@@ -31,6 +31,9 @@ struct RemoteFileActions: View {
                     Text(source).font(.caption).foregroundStyle(.secondary)
                     if !entry.directory { Text(entry.size.formatted(.byteCount(style: .file))) }
                 }
+                if !entry.directory, InstallButton.offers(entry.name) {
+                    Section { InstallButton(device: device, path: source) { refresh(); dismiss() } }.disabled(busy)
+                }
                 Section {
                     if !entry.directory { Button("Baixar para o iPhone", systemImage: "arrow.down.to.line") { download() } }
                     if let exported { ShareLink(item: exported) { Label("Salvar em Arquivos", systemImage: "square.and.arrow.up") } }

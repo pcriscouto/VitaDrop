@@ -9,6 +9,7 @@
 #define VD_CREATE 4
 #define VD_EXCLUSIVE 8
 #define VD_TRUNCATE 16
+#define VD_PUBLIC 32 /* readable by the app being installed */
 int vd_open(const char *path, int flags);
 int vd_read(int fd, void *data, size_t size);
 int vd_write(int fd, const void *data, size_t size);

@@ -93,6 +93,12 @@ struct TransferClient: Sendable {
     func removeTrashed(_ id: String) async throws { _ = try await request("DELETE", path: "/v2/trash/" + id) }
     func emptyTrash() async throws { _ = try await request("DELETE", path: "/v2/trash") }
 
+    /// Answers only after someone at the Vita accepts and the app is installed.
+    func install(_ path: String, hash: String) async throws -> InstalledApp {
+        let data = try await request("POST", path: "/v2/install", headers: ["X-Remote-Path": path.utf8.hexString, "X-File-SHA256": hash])
+        return try JSONDecoder().decode(InstalledApp.self, from: data)
+    }
+
     func endSession() async throws {
         _ = try await request("DELETE", path: "/v2/session")
     }
@@ -122,7 +128,7 @@ struct TransferClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let verifiesDisk = path.hasSuffix("/finish") || path == "/v2/file" ||
+        let verifiesDisk = path.hasSuffix("/finish") || path == "/v2/file" || path == "/v2/install" ||
             path == "/v2/mutations" || (!path.hasSuffix("/data") && path.contains("/transfers/"))
         // Asking whether a console is there must not take minutes.
         let timeout: TimeInterval = verifiesDisk ? 2400 : method == "GET" && path == "/v2/session" ? 10 : 125
@@ -154,6 +160,8 @@ struct TransferClient: Sendable {
             let reason = (try? JSONDecoder().decode(Denial.self, from: body))?.error ?? ""
             throw TransferError.denied(reason)
         }
+        if http.statusCode == 422, path == "/v2/install",
+           let refusal = try? JSONDecoder().decode(InstallRefusal.self, from: body) { throw TransferError.install(refusal) }
         guard http.statusCode == 200 else { throw TransferError.remote(http.statusCode) }
         if binary {
             guard mime == "application/octet-stream", expected == Int64(body.count) else { throw TransferError.invalidReply }

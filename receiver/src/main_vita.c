@@ -488,10 +488,21 @@ static void draw_request(const Snapshot *v, uint64_t now) {
   logo(cx - 28, y + 28, 1.75f);
   const char *title = v->phase == VD_PAIR_REQUEST ? "Conectar este iPhone?"
                       : v->phase == VD_SESSION_REQUEST ? "Permitir envio de arquivos?"
+                      : v->phase == VD_INSTALL_REQUEST ? (v->app_replaces ? "Substituir este app?" : "Instalar este app?")
                                                        : "Receber este arquivo?";
   bold_center(cx, y + 130, TEXT, 1.45f, title);
   char line[300];
-  if (v->phase == VD_FILE_REQUEST && *v->filename) {
+  if (v->phase == VD_INSTALL_REQUEST) {
+    char size[24];
+    fit(line, sizeof line, v->app_title, 1.0f, w - 80);
+    bold_center(cx, y + 158, AQUA, 1.0f, line);
+    size_text(v->install_total, size, sizeof size);
+    snprintf(line, sizeof line, "%s  ·  %s%s", v->app_id, size, v->app_replaces ? "  ·  já instalado" : "");
+    text_center(cx, y + 179, MUTED, 0.78f, line);
+    text_center(cx, y + 200, v->app_full_access ? WARN : MUTED, 0.8f,
+                v->app_full_access ? "Pede acesso total ao console. Aceite só se confiar em quem fez."
+                                   : "Acesso comum, sem controle total do console.");
+  } else if (v->phase == VD_FILE_REQUEST && *v->filename) {
     fit(line, sizeof line, v->filename, 0.95f, w - 80);
     bold_center(cx, y + 166, AQUA, 0.95f, line);
   } else {
@@ -521,6 +532,21 @@ static void draw_request(const Snapshot *v, uint64_t now) {
   rounded(rx, by, bw, bh, 31, GLASS_HI);
   glyph(rx + 44, by + 31, GLYPH_CIRCLE, 17, RGBA8(255, 255, 255, 50), TEXT);
   bold(rx + 76, by + 40, TEXT, 1.2f, "Recusar");
+}
+
+static void draw_installing(const Snapshot *v, uint64_t now) {
+  char line[300], a[24], b[24];
+  spinner(480, 190, 26, now);
+  fit(line, sizeof line, v->app_title, 1.4f, 760);
+  bold_center(480, 262, TEXT, 1.4f, line);
+  bool extracting = v->install_done + 1024 * 1024 < v->install_total;
+  text_center(480, 294, MUTED, 0.88f, extracting ? "Preparando os arquivos" : "O Vita está criando a bolha");
+  progress_bar(200, 322, 560, 12, v->install_total ? (float)((double)v->install_done / (double)v->install_total) : 0, AQUA);
+  size_text(v->install_done, a, sizeof a);
+  size_text(v->install_total, b, sizeof b);
+  snprintf(line, sizeof line, "%s de %s", a, b);
+  text_center(480, 360, MUTED, 0.8f, line);
+  text_center(480, 410, WARN, 0.85f, "Não feche o app nem desligue o Vita.");
 }
 
 static void draw_moving(uint64_t now) {
@@ -648,7 +674,7 @@ int main(void) {
         leave_at = vd_now_ms() + VISIT_MS;
       if (vd_now_ms() >= leave_at) quit = true;
     }
-    if ((pressed & SCE_CTRL_START) && !atomic_load(&move_job.active))
+    if ((pressed & SCE_CTRL_START) && !atomic_load(&move_job.active) && view.phase != VD_INSTALLING)
       quit = true;
     if (!server && (pressed & SCE_CTRL_SQUARE))
       next_boot_attempt = 0;
@@ -751,8 +777,9 @@ int main(void) {
     bool moving = atomic_load(&move_job.active);
     bool request = server && !folder_menu && !moving &&
                    (view.phase == VD_PAIR_REQUEST || view.phase == VD_SESSION_REQUEST ||
-                    view.phase == VD_FILE_REQUEST);
-    bool transfer = server && (view.verifying || (view.filename[0] && (view.phase == VD_RECEIVING ||
+                    view.phase == VD_FILE_REQUEST || view.phase == VD_INSTALL_REQUEST);
+    bool installing = server && !folder_menu && !moving && view.phase == VD_INSTALLING;
+    bool transfer = server && view.phase != VD_INSTALLING && view.phase != VD_INSTALL_REQUEST && (view.verifying || (view.filename[0] && (view.phase == VD_RECEIVING ||
                                view.phase == VD_DONE || view.phase == VD_ERROR)));
     bool verifying = view.verifying || (view.phase == VD_RECEIVING && view.size && view.offset >= view.size);
     const char *status = "Desconectado";
@@ -761,6 +788,7 @@ int main(void) {
     else if (request) status = "Aperte X para aceitar", dot = WARN;
     else if (folder_menu) status = "Escolha uma pasta", dot = AQUA;
     else if (moving) status = "Movendo", dot = AQUA;
+    else if (installing) status = "Instalando", dot = AQUA;
     else if (transfer && verifying) status = "Verificando", dot = AQUA;
     else if (transfer && view.phase == VD_RECEIVING) status = "Recebendo", dot = AQUA;
     else if (transfer && view.phase == VD_DONE) status = "Concluído", dot = GREEN;
@@ -780,6 +808,7 @@ int main(void) {
       text(fx + 6, fy + 23, MUTED, 0.75f, "L / R  outro cartão");
     } else if (server) {
       if (moving) draw_moving(now);
+      else if (installing) draw_installing(&view, now);
       else if (transfer) draw_transfer(&view, &meter, &check, now);
       else if (view.session_active) draw_session(&view, free_bytes, plugin);
       else draw_welcome(&view);
@@ -787,7 +816,7 @@ int main(void) {
         draw_request(&view, now);
         fx = chip(fx, fy, GLYPH_CROSS, "Aceitar", true);
         chip(fx, fy, GLYPH_CIRCLE, "Recusar", false);
-      } else if (!moving) {
+      } else if (!moving && !installing) {
         if (view.phase == VD_DONE) fx = chip(fx, fy, GLYPH_SQUARE, "Mover para pasta", true);
         else fx = chip(fx, fy, GLYPH_SQUARE, "Novo código QR", false);
         if (view.session_active) fx = chip(fx, fy, GLYPH_CIRCLE, "Revogar acesso", false);

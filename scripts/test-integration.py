@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import hmac
+import zipfile
+import io
 import http.client
 import json
 import os
@@ -11,6 +13,7 @@ from pathlib import Path
 import select
 import socket
 import ssl
+import struct
 import subprocess
 import tempfile
 import time
@@ -98,7 +101,7 @@ class Receiver:
             raw = response.read()
             assert len(raw) == int(length), ("Truncated HTTP body",len(raw),length)
             content = json.loads(raw)
-            assert response.status == expected, (method, path, response.status, expected, content)
+            assert response.status in (expected if isinstance(expected, tuple) else (expected,)), (method, path, response.status, expected, content)
             return content
         finally:
             connection.close()
@@ -616,6 +619,124 @@ def port_open(port):
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
+def sfo(**keys):
+    names, values, entries = b"", b"", b""
+    for key, text in sorted(keys.items()):
+        data = text.encode() + b"\0"
+        entries += struct.pack("<HBBIII", len(names), 4, 2, len(data), len(data), len(values))
+        names += key.encode() + b"\0"
+        values += data
+    start = 20 + len(entries)
+    return b"\0PSF" + struct.pack("<IIII", 0x101, start, start + len(names), len(keys)) + entries + names + values
+
+
+SAFE, FULL = (b"SCE\0" + bytes(0x7C) + struct.pack("<Q", 0x2F00000000000000 + n) + bytes(4000) for n in (2, 1))
+
+
+def vpk(files=(), title_id="ABCD12345", title="Meu app", eboot=SAFE, compression=zipfile.ZIP_DEFLATED):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression) as archive:
+        archive.writestr("sce_sys/param.sfo", sfo(TITLE_ID=title_id, TITLE=title))
+        archive.writestr("eboot.bin", eboot)
+        for name, data in files:
+            archive.writestr(name, data)
+    return out.getvalue()
+
+
+def test_install(directory):
+    receiver = Receiver(directory, 0)
+    folder = directory / "explorer" / "ux0" / "data"
+    folder.mkdir(parents=True)
+    apps = directory / "explorer" / "ux0" / "app"
+    receiver.start()
+
+    def install(data, expected=200, name="app.vpk", checksum=None):
+        (folder / name).write_bytes(data)
+        headers = {"X-Remote-Path": f"ux0:/data/{name}".encode().hex(),
+                   "X-File-SHA256": checksum or hashlib.sha256(data).hexdigest()}
+        answer = receiver.request("POST", "/v2/install", expected=expected, headers=headers)
+        assert not (directory / "install").exists(), "something was left behind"
+        return answer
+
+    def refused(data):
+        before = sorted(apps.rglob("*"))
+        answer = install(data, expected=422)["error"]
+        assert sorted(apps.rglob("*")) == before and sorted(folder.iterdir()) == [folder / "app.vpk"]
+        return answer
+
+    try:
+        receiver.pair()
+        big = os.urandom(700_000) + bytes(2_000_000)
+        good = [("dados/", b""), ("dados/nivel 1/mapa.bin", big), ("vazio.txt", b""), ("dados/ação.txt", b"oi")]
+        for compression in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED):
+            data = vpk(good, title='Jogo "bom"\n', compression=compression)
+            answer = install(data)
+            assert answer == {"title": "Jogo 'bom' ", "title_id": "ABCD12345", "replaced": compression == zipfile.ZIP_STORED}
+        app = apps / "ABCD12345"
+        assert (app / "dados/nivel 1/mapa.bin").read_bytes() == big and (app / "dados/ação.txt").read_bytes() == b"oi"
+        assert (app / "vazio.txt").read_bytes() == b"" and (app / "eboot.bin").read_bytes() == SAFE
+        head = (app / "sce_sys/package/head.bin").read_bytes()
+        assert len(head) == 1072 and head[0x30:0x54] == b"EP9000-ABCD12345_00-0000000000000000"
+
+        def digest(data):
+            h = hashlib.sha1(data).digest()
+            block = h[4:12] * 2 + h[12:16] + h[16:17] + h[1:4]
+            return hashlib.sha1((block + block[16:24]).ljust(64, b"\0")).digest()[:16]
+
+        at, size, header = (struct.unpack(">I", head[o:o + 4])[0] for o in (8, 16, 0xD0))
+        out, total = (struct.unpack(">I", head[o:o + 4])[0] for o in (0xD4, 0xE8))
+        assert head[total:total + 16] == digest(head[:total])
+        assert head[out:out + 16] == digest(head[at:at + size - 64]) and head[header:header + 16] == digest(head[:header])
+        # An update removes what the older version had and the newer has not.
+        install(vpk([("novo.txt", b"2")]))
+        assert (app / "novo.txt").exists() and not (app / "dados").exists()
+        install(vpk(title_id="VITASHELL", eboot=FULL))
+        # Paths that leave the folder, in every spelling.
+        for name in ("../fora.txt", "a/../../fora.txt", "/etc/fora", "ux0:fora", "a\\..\\fora", "a//b", "./a", "a/.", "fim. ", "x" * 300):
+            assert refused(vpk([(name, b"x")])) == "vpk_unsafe", name
+        link = zipfile.ZipInfo("atalho")
+        link.create_system, link.external_attr = 3, 0o120777 << 16
+        assert refused(vpk([(link, b"/etc")])) == "vpk_unsafe"
+        for title_id in ("NPXS10015", "PCSE00001", "NPXX00001", "VDROP0001"):
+            assert refused(vpk(title_id=title_id)) == "vpk_protected"
+        for title_id in ("abcd12345", "ABCD1234", "../../../x", "ABCD-1234", "NPXS10015 "):
+            assert refused(vpk(title_id=title_id)) == "vpk_not_app"
+        assert refused(vpk(eboot=b"MZ" + bytes(500))) == "vpk_not_app"
+        assert refused(b"PK" + bytes(100)) == "vpk_damaged"
+        assert refused(vpk([("a.txt", b"1"), ("A.TXT", b"2")])) == "vpk_damaged", "two files with one name"
+        # Sizes that lie, in both directions, and a checksum that does not match.
+        data = vpk([("isca.bin", bytes(300_000))])
+        entry = data.rindex(b"isca.bin") - 46
+        for offset, value in ((24, 1000), (24, 900_000), (24, 3_000_000_000), (16, 7), (42, 0x7FFFFFFF), (20, 5)):
+            damaged = bytearray(data)
+            struct.pack_into("<I", damaged, entry + offset, value)
+            assert refused(bytes(damaged)) in ("vpk_damaged", "vpk_failed", "vpk_space"), offset
+        encrypted = bytearray(data)
+        encrypted[entry + 8] |= 1
+        assert refused(bytes(encrypted)) == "vpk_unsupported"
+        # Anything at all in the bytes: refused or installed, never a crash.
+        noise = random.Random(3)
+        small = vpk([("a/b.txt", b"conteudo" * 40)])
+        for i in range(400):
+            broken = bytearray(small)
+            for _ in range(noise.randrange(1, 6)):
+                broken[noise.randrange(len(broken) * (i % 2) // 2, len(broken))] = noise.randrange(256)
+            (folder / "app.vpk").write_bytes(broken)
+            receiver.request("POST", "/v2/install", expected=(200, 422), headers={
+                "X-Remote-Path": b"ux0:/data/app.vpk".hex(), "X-File-SHA256": hashlib.sha256(broken).hexdigest()})
+        assert {p.name for p in directory.iterdir()} <= {"explorer", "state", "received", "trash", "identity.bin", "client.tokens",
+                                                         "trust.state", "server.log", "storage-probe.txt"}
+        # Only the file the iPhone means, and only while it is trusted.
+        install(good := vpk(), expected=409, checksum="0" * 64)
+        install(good, expected=400, name="app.zip")
+        receiver.request("GET", "/v2/install", expected=400)
+        receiver.request("DELETE", "/v2/session")
+        install(good, expected=403)
+        print("PASS host: VPK installs, updates, and refuses escapes, protected titles and damage", flush=True)
+    finally:
+        receiver.stop()
+
+
 def test_discovery(directory):
     # Bonjour: found by type, identified by fingerprint, resolved to the port.
     port = available_port()
@@ -745,6 +866,8 @@ def main():
         test_session(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-trash-", dir=ROOT / "build") as temporary:
         test_trash(Path(temporary))
+    with tempfile.TemporaryDirectory(prefix="vitadrop-install-", dir=ROOT / "build") as temporary:
+        test_install(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-discovery-", dir=ROOT / "build") as temporary:
         test_discovery(Path(temporary))
     with tempfile.TemporaryDirectory(prefix="vitadrop-doorbell-", dir=ROOT / "build") as temporary:

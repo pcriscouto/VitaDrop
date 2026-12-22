@@ -37,6 +37,7 @@ Ele serve para mandar ao seu Vita os seus próprios pacotes homebrew, saves, mú
 
 - **Pareamento por QR Code**, com confirmação física no Vita: você aperta ✕ uma vez para autorizar o iPhone e pode revogar com ○.
 - **Acha o Vita sozinho:** o iPhone reconhece o console na rede mesmo que o endereço mude.
+- **Instala VPKs pelo iPhone:** o Vita mostra o que é e só instala com ✕ no console. Por isso o app pede acesso total ao ser instalado.
 - **O iPhone abre o VitaDrop no Vita (experimental):** um plugin opcional e pequeno abre o app na hora do envio. Testado em um só console; veja o [tutorial](docs/TUTORIAL.md#6-deixe-o-iphone-abrir-o-vitadrop-experimental).
 - **Conexão cifrada (TLS)**, com o certificado do console fixado pelo QR. Os dados não saem da sua rede.
 - **Fila e retomada:** com o Vita desligado, o envio espera na fila; se o Wi-Fi cair, continua de onde parou.

@@ -80,7 +80,7 @@ int vd_open(const char *p, int f) {
     m |= SCE_O_EXCL;
   if (f & VD_TRUNCATE)
     m |= SCE_O_TRUNC;
-  return tracked("sceIoOpen", sceIoOpen(p, m, 0600));
+  return tracked("sceIoOpen", sceIoOpen(p, m, f & VD_PUBLIC ? 0777 : 0600));
 }
 int vd_read(int fd, void *p, size_t n) {
   return tracked("sceIoRead", sceIoRead(fd, p, n));
@@ -109,7 +109,7 @@ int64_t vd_size(const char *p) {
   return sceIoGetstat(p, &s) < 0 ? -1 : s.st_size;
 }
 int vd_mkdir(const char *p) {
-  int result = sceIoMkdir(p, 0700);
+  int result = sceIoMkdir(p, 0777); /* an installed app reads these too */
   if (result >= 0)
     return 0;
   SceIoStat s;
@@ -399,7 +399,7 @@ int vd_open(const char *p, int f) {
     m |= O_EXCL;
   if (f & VD_TRUNCATE)
     m |= O_TRUNC;
-  return tracked("open", open(p, m, 0600));
+  return tracked("open", open(p, m, f & VD_PUBLIC ? 0644 : 0600));
 }
 int vd_read(int fd, void *p, size_t n) {
   ssize_t r;

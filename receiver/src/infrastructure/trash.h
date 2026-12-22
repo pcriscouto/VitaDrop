@@ -14,4 +14,6 @@ int trash_empty(Storage *storage);
 int trash_list(Storage *storage, unsigned skip, uint64_t now, char *json, size_t capacity);
 /* Removes what expired. now is Unix time in seconds. */
 void trash_purge(Storage *storage, uint64_t now);
+/* At once and for good; an absent path is a success. Never follows links. */
+int trash_delete_tree(const char *path);
 #endif

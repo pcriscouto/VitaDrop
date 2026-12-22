@@ -2,6 +2,7 @@
 #include "domain/session.h"
 #include "infrastructure/explorer.h"
 #include "infrastructure/trash.h"
+#include "infrastructure/installer.h"
 #include <inttypes.h>
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/ecp.h>
@@ -24,6 +25,8 @@
 #endif
 #define PAIR_LIFETIME_MS 300000
 #define CONFIRMATION_LIFETIME_MS 90000
+/* A button already on its way down cannot accept what just appeared. */
+#define CONFIRMATION_GUARD_MS 700
 struct Server {
   Storage storage;
   ManagementSession session;
@@ -416,11 +419,14 @@ static void phase(Server *s, Phase p, const char *message, const Transfer *t) {
 }
 void server_decide(Server *s, bool yes) {
   pthread_mutex_lock(&s->lock);
-  if ((s->view.phase == VD_PAIR_REQUEST || s->view.phase == VD_FILE_REQUEST ||
-       s->view.phase == VD_SESSION_REQUEST) &&
-      s->decision == 0)
+  bool asking = s->view.phase == VD_PAIR_REQUEST || s->view.phase == VD_FILE_REQUEST ||
+                s->view.phase == VD_SESSION_REQUEST || s->view.phase == VD_INSTALL_REQUEST;
+  bool early = vd_now_ms() + CONFIRMATION_LIFETIME_MS < s->view.confirmation_expiry_ms + CONFIRMATION_GUARD_MS;
+  if (asking && early) {
+    /* neither yes nor no */
+  } else if (asking && s->decision == 0)
     s->decision = yes ? 1 : -1;
-  else if (!yes && session_is_authorized(&s->session)) {
+  else if (!yes && s->view.phase != VD_INSTALLING && session_is_authorized(&s->session)) {
     set_trust_locked(s, false);
     // A request that already began may finish its current durable operation.
     pthread_mutex_unlock(&s->lock);
@@ -895,6 +901,93 @@ static void handle_trash(Server *s, Connection *c, Request *r) {
   if (code == 200) response(c, 200, "{\"complete\":true}");
   else result(c, code, NULL);
 }
+static void install_progress(void *context, uint64_t done, uint64_t total) {
+  Server *s = context;
+  pthread_mutex_lock(&s->lock);
+  s->view.install_done = done;
+  s->view.install_total = total;
+  pthread_mutex_unlock(&s->lock);
+}
+static void install_failed(Server *s, Connection *c, VpkResult why, int system) {
+  static const struct { VpkResult result; const char *code, *message; } known[] = {
+      {VPK_DAMAGED, "vpk_damaged", "O VPK esta danificado. Nada foi instalado."},
+      {VPK_UNSUPPORTED, "vpk_unsupported", "Este tipo de VPK nao e aceito. Nada foi instalado."},
+      {VPK_UNSAFE_NAME, "vpk_unsafe", "O VPK tenta gravar fora da pasta dele. Nada foi instalado."},
+      {VPK_NOT_AN_APP, "vpk_not_app", "O arquivo nao e um app do Vita. Nada foi instalado."},
+      {VPK_PROTECTED, "vpk_protected", "O VPK usa o codigo de um jogo ou do sistema. Nada foi instalado."},
+      {VPK_NO_SPACE, "vpk_space", "Falta espaco no cartao. Nada foi instalado."},
+      {VPK_REFUSED, "vpk_refused", "O Vita recusou a instalacao."}};
+  const char *code = "vpk_failed", *message = "Falha ao ler ou gravar no cartao. Nada foi instalado.";
+  for (unsigned i = 0; i < sizeof known / sizeof *known; i++)
+    if (known[i].result == why) {
+      code = known[i].code;
+      message = known[i].message;
+    }
+  phase(s, VD_READY, message, NULL);
+  char body[96];
+  snprintf(body, sizeof body, "{\"error\":\"%s\",\"code\":\"%08X\"}", code, (unsigned)system);
+  response(c, 422, body);
+}
+/* Only with X on the console, every time: an app can do anything the console
+ * lets it, and trusting an iPhone with files is not trusting every VPK. */
+static void handle_install(Server *s, Connection *c, Request *r) {
+  char remote[VD_PATH_MAX], file[VD_PATH_MAX], hash[65];
+  int n = hex_decode(r->remote_path, (unsigned char *)remote, sizeof remote - 1);
+  if (strcmp(r->method, "POST") || r->length || n <= 4 || memchr(remote, 0, n) || !valid_hex(r->hash, 64)) {
+    result(c, 400, NULL);
+    return;
+  }
+  remote[n] = 0;
+  if (strcasecmp(remote + n - 4, ".vpk")) {
+    result(c, 400, NULL);
+    return;
+  }
+  int code = explorer_resolve(&s->storage, remote, false, file);
+  if (code == 200 && vd_file_type(file) != 2)
+    code = 404;
+  uint64_t size;
+  if (code == 200)
+    code = explorer_info(&s->storage, remote, &size, hash);
+  if (code == 200 && strcmp(hash, r->hash))
+    code = 409;
+  if (code != 200) {
+    result(c, code, NULL);
+    return;
+  }
+  VpkInfo info;
+  VpkResult why = vpk_inspect(file, &info);
+  if (why != VPK_OK) {
+    install_failed(s, c, why, 0);
+    return;
+  }
+  bool replaces = installer_present(&s->storage, info.title_id);
+  pthread_mutex_lock(&s->lock);
+  snprintf(s->view.app_title, sizeof s->view.app_title, "%s", info.title);
+  snprintf(s->view.app_id, sizeof s->view.app_id, "%s", info.title_id);
+  s->view.app_replaces = replaces;
+  s->view.app_full_access = info.full_access;
+  s->view.install_done = 0;
+  s->view.install_total = info.bytes;
+  pthread_mutex_unlock(&s->lock);
+  int decision = confirmation(s, VD_INSTALL_REQUEST, "Instalar este app?", NULL);
+  if (decision != 1) {
+    reject_confirmation(c, decision);
+    return;
+  }
+  phase(s, VD_INSTALLING, "Instalando", NULL);
+  int system;
+  why = installer_run(&s->storage, file, &info, install_progress, s, &system);
+  if (why != VPK_OK) {
+    install_failed(s, c, why, system);
+    return;
+  }
+  char body[256];
+  snprintf(body, sizeof body, "Instalado: %.120s", info.title);
+  phase(s, VD_READY, body, NULL);
+  snprintf(body, sizeof body, "{\"title\":\"%s\",\"title_id\":\"%s\",\"replaced\":%s}", info.title,
+           info.title_id, replaces ? "true" : "false");
+  response(c, 200, body);
+}
 static void handle(Server *s, Connection *c, Request *r) {
   if (!strcmp(r->path, "/v1/pair")) {
     handle_pair(s, c, r);
@@ -911,6 +1004,10 @@ static void handle(Server *s, Connection *c, Request *r) {
   bool v2 = !strncmp(r->path, "/v2/", 4);
   if (v2 && !session_active(s)) {
     response(c, 403, "{\"error\":\"session_required\"}");
+    return;
+  }
+  if (!strcmp(r->path, "/v2/install")) {
+    handle_install(s, c, r);
     return;
   }
   if (!strcmp(r->path, "/v2/trash") || !strncmp(r->path, "/v2/trash/", 10)) {
@@ -1145,6 +1242,7 @@ void server_run(Server *s) {
   // On the server's own thread: expired folders can take a while.
   pthread_mutex_lock(&s->operations);
   trash_purge(&s->storage, (uint64_t)time(NULL));
+  installer_clean(&s->storage);
   pthread_mutex_unlock(&s->operations);
   for (;;) {
     pthread_mutex_lock(&s->lock);

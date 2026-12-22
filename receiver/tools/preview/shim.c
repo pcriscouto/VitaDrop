@@ -66,6 +66,9 @@ void server_snapshot(Server *s, Snapshot *v){
   else if (is("receiving")) { v->phase=VD_RECEIVING; v->offset=327700000ull - (uint64_t)(40-frame)*200000ull; }
   else if (is("checking")) { v->phase=VD_RECEIVING; v->offset=0; v->verifying=1; v->verify_total=1073741824ull; v->verify_done=(uint64_t)frame*9000000ull+300000000ull; strcpy(v->filename,"VitaDrop-benchmark-1GiB.bin"); strcpy(v->message,"Conferindo arquivo no Vita"); }
   else if (is("verifying")) { v->phase=VD_RECEIVING; v->offset=v->size; strcpy(v->message,"Verificando integridade..."); }
+  else if (is("install") || is("replace")) { v->phase=VD_INSTALL_REQUEST; v->filename[0]=0; v->confirmation_expiry_ms=clock_ms+74000;
+    strcpy(v->app_title, "RetroArch"); strcpy(v->app_id, "RETROVITA"); v->install_total=412000000; v->app_replaces=is("replace"); v->app_full_access=is("replace"); }
+  else if (is("installing")) { v->phase=VD_INSTALLING; strcpy(v->app_title, "RetroArch"); v->install_total=412000000; v->install_done=251000000; }
   else if (is("done")||is("folder")) { v->phase=VD_DONE; v->offset=v->size; strcpy(v->message,"Arquivo recebido"); }
   else if (is("error")) { v->phase=VD_ERROR; v->offset=180000000; strcpy(v->message,"Envio interrompido. Pode retomar."); }
   else if (is("session")) { v->phase=VD_SESSION_REQUEST; v->session_active=0; v->filename[0]=0; v->confirmation_expiry_ms=clock_ms+62000; }

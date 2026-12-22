@@ -6,6 +6,8 @@ typedef enum {
   VD_PAIR_REQUEST,
   VD_FILE_REQUEST,
   VD_SESSION_REQUEST,
+  VD_INSTALL_REQUEST,
+  VD_INSTALLING,
   VD_RECEIVING,
   VD_DONE,
   VD_ERROR
@@ -17,6 +19,10 @@ typedef struct {
   uint16_t port;
   bool paired, session_active, verifying;
   uint64_t verify_done, verify_total;
+  /* The app in the VPK, while its installation is asked and carried out. */
+  char app_title[128], app_id[10];
+  bool app_replaces, app_full_access;
+  uint64_t install_done, install_total;
 } Snapshot;
 typedef struct Server Server;
 typedef struct {

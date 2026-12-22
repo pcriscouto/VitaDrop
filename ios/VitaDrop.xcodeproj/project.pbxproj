@@ -11,6 +11,7 @@
 		0E9C7E9757076F777381D4C0 /* TransferError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3246CD18E22F8CA3EE314BA5 /* TransferError.swift */; };
 		16E26DDBC960BC30054D5BA4 /* RemoteDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D26B91A5BEB0F98DD32F241 /* RemoteDirectory.swift */; };
 		3231E0168FF441F2B70D5DA5 /* DeviceKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3741ADAD128D166B2406CB11 /* DeviceKeychain.swift */; };
+		33C2B39FEF7BE49D4AC950EB /* InstallButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F7403695CCE78D2346C261 /* InstallButton.swift */; };
 		380EF79C5F7BEF9D94D42CFB /* DestinationPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */; };
 		3E51D8FBF7051AC4878C6973 /* TransferClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC24293E098A52D77483DCDE /* TransferClient.swift */; };
 		41FFA7251202CEDEEA3D9F74 /* BatchImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F42E8434790FE56828DFEB18 /* BatchImporter.swift */; };
@@ -84,6 +85,7 @@
 
 /* Begin PBXFileReference section */
 		05647A400EF4C00838DF13FB /* RemoteTreeOperation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteTreeOperation.swift; sourceTree = "<group>"; };
+		11F7403695CCE78D2346C261 /* InstallButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstallButton.swift; sourceTree = "<group>"; };
 		133D19C85862187CF019E4EF /* VitaDropTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VitaDropTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2082137470521A173798F6E1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2290A25E02AAE8CA53ED0A5A /* VitaLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VitaLocator.swift; sourceTree = "<group>"; };
@@ -241,6 +243,7 @@
 				AB04DF20B7816BAE4A97323B /* BatchView.swift */,
 				8E353C6583ED5D0214449B5F /* ContentView.swift */,
 				52769963FEAB1180AFADD0A5 /* DestinationPicker.swift */,
+				11F7403695CCE78D2346C261 /* InstallButton.swift */,
 				7599A2FD13411F4C6FBBFE00 /* LocateView.swift */,
 				233A17D4F9CB2F74323A19A3 /* QRScanner.swift */,
 				E0BC158438F7D2E5371A2015 /* RemoteFileActions.swift */,
@@ -426,6 +429,7 @@
 				77A9EE146B8A0C6F29A7FF95 /* ContentView.swift in Sources */,
 				380EF79C5F7BEF9D94D42CFB /* DestinationPicker.swift in Sources */,
 				3231E0168FF441F2B70D5DA5 /* DeviceKeychain.swift in Sources */,
+				33C2B39FEF7BE49D4AC950EB /* InstallButton.swift in Sources */,
 				8F652D5FBB4C5417F9DB29F9 /* LocalFileImporter.swift in Sources */,
 				BA95DB816126F203480F9DB4 /* LocalNetworkProbe.swift in Sources */,
 				F34818ED92DAD310FBBBC13D /* LocateView.swift in Sources */,
@@ -563,7 +567,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 140;
+				CURRENT_PROJECT_VERSION = 150;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -584,7 +588,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -631,7 +635,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 140;
+				CURRENT_PROJECT_VERSION = 150;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -646,7 +650,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
-				MARKETING_VERSION = 0.4.0;
+				MARKETING_VERSION = 0.5.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -110,6 +110,8 @@ static int remove_tree(const char *path, int depth) {
   }
 }
 
+int trash_delete_tree(const char *path) { return remove_tree(path, 0); }
+
 int trash_put(Storage *s, const char *id, const char *remote, uint64_t now) {
   char local[VD_PATH_MAX], folder[VD_PATH_MAX], content[VD_PATH_MAX], note[VD_PATH_MAX];
   if (!valid_hex(id, 32)) return 400;

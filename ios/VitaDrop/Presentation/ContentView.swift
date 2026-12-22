@@ -253,6 +253,10 @@ struct ContentView: View {
             }
             .padding(12)
             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if let device = store.device, InstallButton.offers(record.name) {
+                InstallButton(device: device, path: record.remotePath)
+                    .font(.headline).frame(maxWidth: .infinity).disabled(store.working)
+            }
             HStack(spacing: 10) {
                 Button("Mover", systemImage: "folder") { showingReceived = true }
                 Button("Localizar", systemImage: "magnifyingglass") { showingLocate = true }
