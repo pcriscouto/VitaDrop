@@ -8,6 +8,7 @@
 #include <psp2/io/fcntl.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/modulemgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
@@ -19,10 +20,15 @@
 #define BASE "ux0:data/VitaDrop"
 #define LOG BASE "/core.log"
 #define LOG_LIMIT (64 * 1024)
+#define ARMED BASE "/core.armed"
+/* The shell starts with nothing of ours but this module: no heap, no network. */
+#define SHELL_FIRST_US (40 * 1000 * 1000)
+/* What must be left for the shell after the core took its share. */
+#define SHELL_RESERVE (3 * 1024 * 1024)
 
 /* A plugin has no crt0: newlib is started by hand, with a heap sized for
  * SceShell's budget rather than the app's. */
-int _newlib_heap_size_user = 1536 * 1024;
+int _newlib_heap_size_user = 768 * 1024;
 void _init_vita_heap(void);
 void _init_vita_reent(void);
 void _init_vita_malloc(void);
@@ -88,24 +94,39 @@ static void mark(const char *line, unsigned length) {
 static int core_thread(SceSize args, void *argp) {
   (void)args;
   (void)argp;
+  for (int waited = 0; waited < SHELL_FIRST_US; waited += 500 * 1000) {
+    if (stop_requested)
+      return sceKernelExitThread(0);
+    sceKernelDelayThread(500 * 1000);
+  }
+  SceKernelFreeMemorySizeInfo memory = {.size = sizeof memory};
+  int known = sceKernelGetFreeMemorySize(&memory);
+  if (known >= 0 && memory.size_user < _newlib_heap_size_user + SHELL_RESERVE) {
+    MARK("pouca memoria livre na tela inicial: nucleo desativado");
+    return sceKernelExitThread(0);
+  }
   _init_vita_heap();
   _init_vita_reent();
   _init_vita_malloc();
   _init_vita_io();
   /* No memory to spare: leave the shell alone instead of half starting. */
-  void *probe = malloc(768 * 1024);
+  void *probe = malloc(512 * 1024);
   if (!probe) {
     MARK("memoria insuficiente na tela inicial: nucleo desativado");
     return sceKernelExitThread(0);
   }
   free(probe);
   pthread_init();
-  MARK("biblioteca C pronta");
+  char line[96];
+  int before = memory.size_user;
+  if (known >= 0 && sceKernelGetFreeMemorySize(&memory) >= 0)
+    snprintf(line, sizeof line, "memoria livre: %d KB antes, %d KB depois", before / 1024, memory.size_user / 1024);
+  else
+    snprintf(line, sizeof line, "memoria livre desconhecida: %08X", (unsigned)known);
+  log_line(line);
   CoreConfig config = {.base = BASE, .bind_ip = "0.0.0.0", .fixed_ip = NULL,
-                       .port = 53481, .mdns_port = 5353, .stop = &stop_requested,
+                       .port = 53481, .mdns_port = 5353, .steady_ms = 90 * 1000, .stop = &stop_requested,
                        .tick = tick, .log = log_line};
-  /* Let the shell finish starting Wi-Fi and its own services first. */
-  sceKernelDelayThread(5 * 1000 * 1000);
   core_supervise(&config);
   _free_vita_newlib();
   return sceKernelExitThread(0);
@@ -115,10 +136,19 @@ void _start() __attribute__((weak, alias("module_start")));
 int module_start(SceSize args, void *argp) {
   (void)args;
   (void)argp;
-  MARK("--- plugin carregado (1.31)");
+  /* Spend the permission before anything else. Without it, or without a card
+   * to record it on, do nothing: the console must always reach its home. */
+  if (sceIoRemove(ARMED) < 0) {
+    MARK("--- plugin sem permissao de partida: nada feito (libere no app com o triangulo)");
+    return SCE_KERNEL_START_NO_RESIDENT;
+  }
+  SceIoStat st;
+  if (sceIoSync("ux0:", 0) < 0 || sceIoGetstat(ARMED, &st) >= 0)
+    return SCE_KERNEL_START_NO_RESIDENT;
+  MARK("--- plugin carregado (1.32)");
   /* 176, below the default of 160: the shell comes first. 191 is the limit. */
   thread_id = sceKernelCreateThread("VitaDropCore", core_thread, 0x10000100 + 16,
-                                    256 * 1024, 0, 0, NULL);
+                                    96 * 1024, 0, 0, NULL);
   if (thread_id < 0 || sceKernelStartThread(thread_id, 0, NULL) < 0) {
     MARK("falha ao criar a thread do nucleo");
     return SCE_KERNEL_START_NO_RESIDENT;

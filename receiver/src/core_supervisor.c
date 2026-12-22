@@ -62,6 +62,8 @@ static bool paired(const CoreConfig *c) {
 }
 
 static void boot(const CoreConfig *c, Live *l, const char *ip) {
+  /* One line before each step: the last one names the step that failed. */
+  say(c, "abrindo o servidor");
   StartupDiagnostic d;
   ServerOptions o = {.base = c->base, .bind_ip = c->bind_ip, .display_ip = ip,
                      .port = c->port, .headless = true};
@@ -73,9 +75,10 @@ static void boot(const CoreConfig *c, Live *l, const char *ip) {
     say(c, line);
     return;
   }
+  say(c, "criando a thread do receptor");
   pthread_attr_t attr;
   pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, 256 * 1024);
+  pthread_attr_setstacksize(&attr, 128 * 1024);
   l->running = pthread_create(&l->thread, &attr, serve, l->server) == 0;
   pthread_attr_destroy(&attr);
   if (!l->running) {
@@ -86,6 +89,7 @@ static void boot(const CoreConfig *c, Live *l, const char *ip) {
   snprintf(l->ip, sizeof l->ip, "%s", ip);
   Snapshot view;
   server_snapshot(l->server, &view);
+  say(c, "anunciando na rede");
   l->mdns = mdns_start(view.fingerprint, view.port, c->mdns_port, c->fixed_ip);
   char line[160];
   snprintf(line, sizeof line, "servindo em %s:%u%s", ip, (unsigned)view.port,
@@ -99,12 +103,19 @@ void core_supervise(const CoreConfig *c) {
   bool yielded = false;
   uint64_t next_attempt = 0, next_report = 0, next_mdns = 0;
   unsigned failures = 0;
+  bool armed = core_link_armed(c->base);
+  uint64_t steady_from = vd_now_ms();
   core_link_mark_installed(c->base);
   core_link_report_busy(c->base, false);
   core_link_set_yielded(c->base, false);
   say(c, "nucleo iniciado");
   while (!*c->stop) {
     uint64_t now = vd_now_ms();
+    if (!armed && now - steady_from >= c->steady_ms) {
+      armed = core_link_arm(c->base, true) == 0;
+      steady_from = now;
+      if (armed) say(c, "funcionando bem: proxima partida liberada");
+    }
     if (core_link_app_active(c->base, &watch, now)) {
       if (live.server) {
         if (server_stop_if_idle(live.server)) {
@@ -151,7 +162,16 @@ void core_supervise(const CoreConfig *c) {
         next_attempt = now + 5000;
         say(c, "sem iPhone pareado: abra o app para parear");
       } else if (address(c, ip)) {
+        /* Opening the network is a risk of its own, whenever it happens. */
+        if (armed && core_link_arm(c->base, false) < 0) {
+          say(c, "sem como gravar no cartao: nao vou arriscar");
+          next_attempt = now + 30000;
+          vd_sleep_ms(500);
+          continue;
+        }
+        armed = false;
         boot(c, &live, ip);
+        steady_from = vd_now_ms();
         /* 3, 6, 12, 24, then every 48 seconds. */
         failures = live.server ? 0 : failures + 1;
         next_attempt = now + 3000 * (1u << (failures > 4 ? 4 : failures ? failures - 1 : 0));

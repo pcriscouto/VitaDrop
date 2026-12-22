@@ -12,6 +12,8 @@ typedef struct {
   const char *fixed_ip; /* NULL on the Vita: use the Wi-Fi address */
   uint16_t port, mdns_port;
   volatile bool *stop;
+  /* How long to run without a fault before the next start is allowed. */
+  uint64_t steady_ms;
   /* Called about twice a second; busy is true during a request. */
   void (*tick)(bool busy);
   /* Optional log of state changes, for a console with no screen. */

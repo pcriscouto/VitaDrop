@@ -34,6 +34,13 @@ typedef struct {
  * ever installed, and gives up after a few seconds on one that is silent. */
 bool core_link_must_wait(const char *base, CoreLinkWait *wait, uint64_t now_ms);
 
+/* Permission for one start of the background core, which runs inside the
+ * console's home screen: a fault there stops the console from booting. The core
+ * spends it before doing anything and earns it back only after running well, so
+ * after a crash the next boot finds none and the core stays out of the way. */
+bool core_link_armed(const char *base);
+int core_link_arm(const char *base, bool armed);
+
 /* Core side. */
 bool core_link_app_active(const char *base, CoreLinkWatch *watch, uint64_t now_ms);
 void core_link_set_yielded(const char *base, bool yielded);

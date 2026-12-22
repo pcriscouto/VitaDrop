@@ -19,6 +19,9 @@
 #include <time.h>
 
 #define HEADER_MAX 8192
+#ifndef VD_READ_CHUNK
+#define VD_READ_CHUNK (256 * 1024)
+#endif
 #define PAIR_LIFETIME_MS 300000
 #define CONFIRMATION_LIFETIME_MS 90000
 struct Server {
@@ -732,7 +735,7 @@ static void handle_session(Server *s, Connection *c, Request *r) {
 /* Two buffers handed between the network thread and a writer thread. */
 typedef struct {
   StorageBlock *block;
-  unsigned char buffer[2][VD_PIPE_CHUNK];
+  unsigned char *buffer[2];
   size_t length[2];
   bool full[2], done, failed, threaded;
   pthread_mutex_t lock;
@@ -820,6 +823,13 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
   // its own megabyte buffer. TLS hands over at most 16 KiB per record, and the
   // card is far faster with megabyte writes.
   static Pipe pipe;
+  pipe.buffer[0] = malloc(2 * VD_PIPE_CHUNK);
+  if (!pipe.buffer[0]) {
+    storage_abort_block(&block);
+    result(c, 500, NULL);
+    return;
+  }
+  pipe.buffer[1] = pipe.buffer[0] + VD_PIPE_CHUNK;
   pipe_start(&pipe, &block);
   int slot = 0;
   bool lost = false;
@@ -841,6 +851,7 @@ static void handle_block(Server *s, Connection *c, Request *r, Transfer *t) {
     slot ^= 1;
   }
   bool failed = pipe_finish(&pipe);
+  free(pipe.buffer[0]);
   if (lost) {
     storage_abort_block(&block);
     phase(s, VD_ERROR, "Envio interrompido. Pode retomar.", t);
@@ -962,9 +973,9 @@ static void handle(Server *s, Connection *c, Request *r) {
     } else if (!strcmp(r->path, "/v2/read") && !strcmp(r->method, "GET")) {
       uint64_t offset;
       if (!parse_u64(r->offset, &offset) || offset > VD_MAX_FILE) { result(c, 400, NULL); return; }
-      unsigned char *bytes = malloc(256 * 1024);
+      unsigned char *bytes = malloc(VD_READ_CHUNK);
       if (!bytes) { result(c, 500, NULL); return; }
-      int count = explorer_read(&s->storage, remote, offset, bytes, 256 * 1024);
+      int count = explorer_read(&s->storage, remote, offset, bytes, VD_READ_CHUNK);
       if (count < 0) { free(bytes); result(c, 404, NULL); return; }
       char header[200];
       int written = snprintf(header, sizeof header,

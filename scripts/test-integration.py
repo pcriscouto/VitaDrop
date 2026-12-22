@@ -130,7 +130,7 @@ def test_session(directory):
         remote = lambda path: {"X-Remote-Path": path.encode().hex()}
         roots = receiver.request("GET", "/v2/directories", headers=remote("ux0:/data"))
         # The receiver's own state is out of reach, even for a trusted iPhone.
-        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.log", "trash"):
+        for name in ("client.tokens", "trust.state", "core.pause", "core.busy", "core.yielded", "core.installed", "core.armed", "core.log", "trash"):
             receiver.request("GET", "/v2/file", headers=remote("ux0:/data/VitaDrop/" + name), expected=403)
         assert len(roots["entries"]) == 12 and roots["more"]
         tail = receiver.request("GET", "/v2/directories", headers={**remote("ux0:/data"), "X-Offset": "12"})
@@ -624,6 +624,7 @@ def test_core(directory):
         app.stop()
     mdns_port = available_port()
     log = (directory / "core.log").open("ab")
+    (directory / "core.armed").write_text("")
     core = subprocess.Popen([str(ROOT / "build/host/vitadrop-host"), "--data", str(directory),
                              "--port", str(port), "--mdns-port", str(mdns_port), "--core"],
                             stdout=subprocess.PIPE, stderr=log, text=True)
@@ -632,6 +633,9 @@ def test_core(directory):
         assert wait_for(lambda: port_open(port)), "core did not start serving"
         client = Receiver(directory, port)
         client.fields, client.token = {"fp": fingerprint}, token
+        # A start is spent until the core has run well for a while.
+        armed = directory / "core.armed"
+        assert not armed.exists(), "the next start was allowed before this one proved itself"
         # The paired iPhone is served at once, with no session confirmation.
         assert client.request("GET", "/v2/session")["active"]
         client.request("GET", "/v2/transfers/" + "e" * 32, expected=404)
@@ -640,6 +644,7 @@ def test_core(directory):
         client.request("PUT", path, headers=metadata("background.txt", data))
         client.request("PUT", path + "/data", headers={"X-Offset": "0"}, body=data)
         assert client.request("POST", path + "/finish")["complete"]
+        assert wait_for(armed.exists, 6), "a healthy core never earned its next start"
         # It cannot pair and cannot ask for X: there is no one to press it.
         assert client.request("POST", "/v1/pair", expected=403, auth="Pair " + "0" * 64) == {"error": "pair_in_app"}
         assert not client.request("DELETE", "/v2/session")["active"]
@@ -677,6 +682,8 @@ def test_core(directory):
         # A heartbeat that stops (an app crash) gives the port back on its own.
         assert wait_for(lambda: port_open(port), timeout=30), "core did not recover from a stale app"
         assert not yielded.exists()
+        # Opening the network again is a new risk, so the permission is spent again.
+        assert not armed.exists() and wait_for(armed.exists, 6)
         # A clean exit of the app gives it back as well.
         pause.write_text("2")
         assert wait_for(lambda: yielded.exists() and not port_open(port))

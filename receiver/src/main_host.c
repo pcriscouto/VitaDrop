@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
     fflush(stdout);
     CoreConfig config = {.base = base, .bind_ip = ip, .fixed_ip = ip,
                          .port = (uint16_t)port, .mdns_port = (uint16_t)mdns_port,
-                         .stop = &stop_requested, .log = log_line};
+                         .steady_ms = 2000, .stop = &stop_requested, .log = log_line};
     core_supervise(&config);
     return 0;
   }

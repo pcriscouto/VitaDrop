@@ -116,7 +116,7 @@ Mdns *mdns_start(const char fingerprint[65], uint16_t service_port,
   pthread_mutex_init(&m->lock, NULL);
   pthread_attr_t attr;
   pthread_attr_init(&attr);
-  pthread_attr_setstacksize(&attr, 64 * 1024);
+  pthread_attr_setstacksize(&attr, 32 * 1024);
   int r = pthread_create(&m->thread, &attr, responder, m);
   pthread_attr_destroy(&attr);
   if (r) {

@@ -61,7 +61,7 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 
 ## 6. Receba com o app fechado (experimental)
 
-O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, sem abrir o app. **Ele ainda não foi testado num console real.** Um plugin com defeito pode travar a tela inicial, então não pule a cópia de segurança.
+O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, sem abrir o app. **Não use ainda no dia a dia:** a versão 1.31 impediu um Vita Slim de ligar até ser removida. A 1.32 gasta menos memória e tem uma trava de segurança, mas ainda não foi confirmada num console. Não pule a cópia de segurança.
 
 1. Pareie o iPhone pelo app (seção 3). O plugin não pareia sozinho.
 2. No VitaShell, abra a pasta do taiHEN: `ux0:tai/` se existir um `config.txt` nela; senão, `ur0:tai/`. Copie esse `config.txt` para um lugar seguro.
@@ -72,7 +72,8 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
    ur0:tai/vitadrop_core.suprx
    ```
 
-5. Reinicie o Vita e espere uns dez segundos. Abra o VitaDrop: a tela deve dizer **Segundo plano ativo**.
+5. Abra o VitaDrop no Vita e aperte **△ Permitir segundo plano**.
+6. Desligue e ligue o Vita. O plugin espera 40 segundos antes de começar. Depois disso, abra o VitaDrop: a tela deve dizer **Segundo plano ativo**.
 
 <img src="images/vita-ready.png" width="560" alt="Vita autorizado e com o segundo plano ativo">
 
@@ -80,9 +81,10 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
 
 - O iPhone autorizado pode enviar, mover e apagar arquivos sempre que o Vita estiver acordado e no Wi-Fi. Em repouso, nada chega.
 - Se você abrir o app durante um envio, ele espera o trecho atual terminar antes de assumir.
+- **Trava de segurança:** o plugin gasta a permissão ao começar e só a recupera depois de 90 segundos funcionando bem. Se o Vita travar, ou for desligado antes disso, o plugin fica desligado na próxima vez, até você apertar △ de novo.
 - Ao atualizar o VitaDrop, repita o passo 3 e reinicie.
 
-**Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, ligue o Vita segurando **L** para não carregar plugins e apague a linha.
+**Para desfazer:** apague a linha do `config.txt` e reinicie. Se a tela inicial travar, segure o botão de energia por 30 segundos e ligue de novo: a trava deve impedir o plugin de começar. Se ainda travar, ligue segurando **L** até a tela inicial aparecer e exclua `ur0:tai/vitadrop_core.suprx` pelo VitaShell. Não restaure nem formate o console.
 
 ## Botões do Vita
 
@@ -92,6 +94,7 @@ O **VitaDrop Core** é um plugin que deixa o Vita recebendo em segundo plano, se
 | ○ | Recusa um pedido, volta uma pasta ou revoga o acesso do iPhone |
 | □ | Gera um novo QR ou move o último arquivo recebido |
 | L / R | Troca de cartão no menu de pastas |
+| △ | Permite uma tentativa do plugin de segundo plano, quando ele está desligado |
 | START | Sai do app |
 
 ## Problemas comuns

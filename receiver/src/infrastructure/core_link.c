@@ -102,3 +102,22 @@ void core_link_report_busy(const char *base, bool busy) {
   file(base, "core.busy", path);
   vd_remove(path);
 }
+
+bool core_link_armed(const char *base) {
+  char path[VD_PATH_MAX];
+  file(base, "core.armed", path);
+  return vd_size(path) >= 0;
+}
+
+int core_link_arm(const char *base, bool armed) {
+  char path[VD_PATH_MAX];
+  file(base, "core.armed", path);
+  if (armed)
+    touch(path);
+  else
+    vd_remove(path);
+  /* It must reach the card: what follows may take the console down. */
+  if (vd_sync_dir(base) < 0 || core_link_armed(base) != armed)
+    return -1;
+  return 0;
+}

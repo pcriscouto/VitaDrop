@@ -374,7 +374,13 @@ static void draw_welcome(const Snapshot *v) {
   draw_qr_panel(v);
 }
 
-static void draw_session(const Snapshot *v, uint64_t free_bytes, bool core) {
+typedef enum { CORE_ABSENT, CORE_BLOCKED, CORE_ALLOWED, CORE_ACTIVE } CoreState;
+static CoreState core_state(bool yielded) {
+  if (yielded) return CORE_ACTIVE;
+  if (vd_file_type("ur0:tai/vitadrop_core.suprx") != 2 && vd_file_type("ux0:tai/vitadrop_core.suprx") != 2) return CORE_ABSENT;
+  return core_link_armed("ux0:data/VitaDrop") ? CORE_ALLOWED : CORE_BLOCKED;
+}
+static void draw_session(const Snapshot *v, uint64_t free_bytes, CoreState core) {
   int x = CARD_X + 40;
   check_badge(x + 34, 160, 30, GREEN);
   bold(x + 84, 156, TEXT, 1.5f, "Pronto para receber");
@@ -395,7 +401,11 @@ static void draw_session(const Snapshot *v, uint64_t free_bytes, bool core) {
     char line[200];
     fit(line, sizeof line, v->message, 0.8f, 780);
     text(x, 440, AQUA, 0.8f, line);
-  } else if (core) {
+  } else if (core == CORE_BLOCKED) {
+    text(x, 440, WARN, 0.8f, "Segundo plano desligado por segurança. Aperte triângulo para permitir uma tentativa.");
+  } else if (core == CORE_ALLOWED) {
+    text(x, 440, AQUA, 0.8f, "Segundo plano liberado: começa um minuto depois de religar o Vita.");
+  } else if (core == CORE_ACTIVE) {
     text(x, 440, AQUA, 0.8f, "Segundo plano ativo: pode fechar o app, o Vita continua recebendo.");
   } else {
     text(x, 440, MUTED, 0.8f, "Para receber com o app fechado, instale o vitadrop_core.suprx (veja o tutorial).");
@@ -583,6 +593,8 @@ int main(void) {
   sceIoMkdir("ux0:data/VitaDrop", 0777);
   core_link_claim("ux0:data/VitaDrop");
   bool core = false, handed_over = false;
+  CoreState plugin = CORE_ABSENT;
+  uint64_t next_plugin_check = 0;
   CoreLinkWait core_wait = {0};
   uint64_t next_heartbeat = vd_now_ms() + CORE_LINK_HEARTBEAT_MS;
   while (!quit) {
@@ -684,6 +696,10 @@ int main(void) {
           if (!move_joinable) atomic_store(&move_job.active, false);
         }
       } else if (!atomic_load(&move_job.active)) {
+        if ((pressed & SCE_CTRL_TRIANGLE) && plugin == CORE_BLOCKED && view.phase == VD_READY) {
+          core_link_arm("ux0:data/VitaDrop", true);
+          next_plugin_check = 0;
+        }
         if (pressed & SCE_CTRL_CROSS) server_decide(server, true);
         if (pressed & SCE_CTRL_CIRCLE) server_decide(server, false);
         if (pressed & SCE_CTRL_SQUARE) {
@@ -717,6 +733,10 @@ int main(void) {
         server_refresh_pair(server);
     }
     uint64_t now = vd_now_ms();
+    if (now >= next_plugin_check) {
+      next_plugin_check = now + 5000;
+      plugin = core_state(core);
+    }
     if (now >= next_space_check) {
       /* Cheap device query; refreshed slowly so it never competes with I/O. */
       next_space_check = now + (view.phase == VD_RECEIVING ? 3000 : 8000);
@@ -766,7 +786,7 @@ int main(void) {
     } else if (server) {
       if (moving) draw_moving(now);
       else if (transfer) draw_transfer(&view, &meter, &check, now);
-      else if (view.session_active) draw_session(&view, free_bytes, core);
+      else if (view.session_active) draw_session(&view, free_bytes, plugin);
       else draw_welcome(&view);
       if (request) {
         draw_request(&view, now);
@@ -775,7 +795,9 @@ int main(void) {
       } else if (!moving) {
         if (view.phase == VD_DONE) fx = chip(fx, fy, GLYPH_SQUARE, "Mover para pasta", true);
         else fx = chip(fx, fy, GLYPH_SQUARE, "Novo código QR", false);
-        if (view.session_active) chip(fx, fy, GLYPH_CIRCLE, "Revogar acesso", false);
+        if (view.session_active) fx = chip(fx, fy, GLYPH_CIRCLE, "Revogar acesso", false);
+        if (view.session_active && plugin == CORE_BLOCKED && view.phase == VD_READY)
+          chip(fx, fy, GLYPH_TRIANGLE, "Permitir segundo plano", false);
       }
     } else {
       draw_boot(&diagnostic, ip, now);
