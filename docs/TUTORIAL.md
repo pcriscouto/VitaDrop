@@ -61,7 +61,7 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 
 ## 6. Deixe o iPhone abrir o VitaDrop (experimental)
 
-O **VitaDrop Core** é um plugin que funciona como uma campainha. Quando você envia pelo iPhone, ele abre o VitaDrop no Vita, o arquivo chega e o app se fecha sozinho. **Ainda não foi confirmado num console:** uma versão antiga, bem maior, impediu um Vita Slim de ligar até ser removida. Não pule a cópia de segurança.
+O **VitaDrop Core** é um plugin que funciona como uma campainha. Quando você envia pelo iPhone, ele abre o VitaDrop no Vita, o arquivo chega e o app se fecha sozinho. Funcionou num Vita Slim, mas foi testado em um console só. Uma versão antiga, bem maior, impediu um Vita Slim de ligar até ser removida. Não pule a cópia de segurança.
 
 1. Pareie o iPhone pelo app (seção 3).
 2. No VitaShell, abra a pasta do taiHEN: `ux0:tai/` se existir um `config.txt` nela; senão, `ur0:tai/`. Copie esse `config.txt` para um lugar seguro.

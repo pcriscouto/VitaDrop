@@ -6,7 +6,7 @@ Estado em 22 de dezembro de 2026. A proposta VitaDrop 2 descreve a visão; este 
 
 | Item | Estado |
 | --- | --- |
-| Campainha (`vitadrop_core.suprx`): o iPhone abre o VitaDrop no Vita | Na 1.33, **liga e responde no console** desde 22/12/2026, sem travar a partida; falta confirmar que abre o app pelo toque do iPhone. Substitui o servidor dentro do plugin, que não coube na memória da tela inicial: a 1.31 impediu o console de ligar e a 1.32 desistiu por uma leitura de memória que não é confiável ali. A trava de segurança passou no console |
+| Campainha (`vitadrop_core.suprx`): o iPhone abre o VitaDrop no Vita | **Funcionou no console em 22/12/2026** (plugin 1.33, iPhone 0.3.1): esperou outro app fechar, abriu o VitaDrop e o arquivo da fila chegou. A 1.34 ainda não foi testada no console. Substitui o servidor dentro do plugin, que não coube na memória da tela inicial: a 1.31 impediu o console de ligar e a 1.32 desistiu por uma leitura de memória que não é confiável ali. A trava de segurança passou no console |
 | Descoberta pelo nome (Bonjour) | Implementado. Testado no Mac com o código do iPhone, não testado entre Vita e iPhone |
 | Confiança persistente, revogável com ○ | Implementado e testado no Mac |
 | Fila no iPhone com o Vita desligado | Implementado. Testado no Mac com o código do iPhone: entrega sozinha quando o Vita aparece, com o app aberto |
