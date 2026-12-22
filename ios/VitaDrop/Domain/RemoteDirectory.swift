@@ -36,6 +36,30 @@ struct TrashItem: Decodable, Identifiable, Sendable {
     }
 }
 
+struct InstalledApp: Decodable, Equatable, Sendable {
+    let title: String
+    let titleID: String
+    let replaced: Bool
+    enum CodingKeys: String, CodingKey { case title, replaced, titleID = "title_id" }
+}
+
+struct InstallRefusal: Decodable, Equatable, Sendable {
+    let error: String
+    let code: String
+    var message: String {
+        switch error {
+        case "vpk_damaged": "O VPK está danificado. Baixe-o e envie de novo."
+        case "vpk_unsupported": "Este VPK usa um formato que o VitaDrop não aceita."
+        case "vpk_unsafe": "O VPK tenta gravar fora da pasta dele e foi recusado por segurança."
+        case "vpk_not_app": "Este arquivo não é um app do Vita."
+        case "vpk_protected": "Este VPK usa o código de um jogo, do sistema ou do próprio VitaDrop. Instale-o pelo VitaShell, se confiar nele."
+        case "vpk_space": "Falta espaço no cartão do Vita."
+        case "vpk_refused": "O Vita recusou a instalação (código \(code))."
+        default: "O Vita não conseguiu ler ou gravar o app no cartão."
+        }
+    }
+}
+
 struct TrashPage: Decodable, Sendable {
     let entries: [TrashItem]
     let next: Int

@@ -33,6 +33,7 @@ As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro
 | Não recebe durante um jogo | É o preço de abrir o app: receber dentro do jogo exigiria o servidor na memória da tela inicial, que não o comporta |
 | Endereço do Vita mudou com o app fechado | A campainha usa o último endereço conhecido. Abrir o VitaDrop no Vita uma vez resolve, ou reservar o IP no roteador |
 | Acesso permanente | O iPhone autorizado pode enviar, mover e apagar sem ✕ enquanto o VitaDrop estiver aberto no Vita, e pode abri-lo pela campainha. Pastas do sistema seguem protegidas, e o que o app exclui fica 7 dias na lixeira. Mover uma pasta entre cartões ainda apaga a origem, depois de conferir a cópia |
+| O VitaDrop passou a pedir acesso total | O instalador do sistema exige isso desde a 1.40. O app atende a rede local, então uma falha nele pesa mais. Instalar pede ✕ no console a cada vez, e o VPK é conferido antes |
 | Lixeira ocupa espaço | Nada some antes de 7 dias, nem com o cartão cheio. O app avisa e oferece esvaziar |
 | Relógio do Vita errado | Com data anterior a 2024, nada expira. Uma data adiantada demais pode expirar itens antes da hora |
 | Uma conexão por vez | Um aparelho da rede local pode ocupar o servidor por até 30 s. Melhoria: limite menor antes da autenticação |
@@ -43,7 +44,7 @@ As fases seguintes dependem destes resultados. Faça na ordem e pare no primeiro
 
 1. Passar pelo portão acima.
 2. Extensão Compartilhar, ligada à fila que já existe. **Feita;** passou no iPhone e no Vita em 22/12/2026 (iPhone 0.4.0, Vita 1.34).
-3. Instalar VPK pelo iPhone, **sempre com confirmação**: um VPK pode pedir acesso total ao console.
+3. Instalar VPK pelo iPhone, **sempre com confirmação**: um VPK pode pedir acesso total ao console. **Feita;** um app de teste foi instalado no console em 22/12/2026 (Vita 1.41, iPhone 0.5.0). Falta testar um VPK grande, uma atualização e um app com acesso total.
 4. Cópias de saves. Os saves são cifrados e presos ao console e à conta, e não podem ser copiados com o jogo aberto. Precisam de uma prova própria.
 
 A ordem mudou em relação à primeira versão da proposta: a extensão Compartilhar e a instalação vêm antes da integração com o app Arquivos, porque resolvem o uso diário com muito menos código.

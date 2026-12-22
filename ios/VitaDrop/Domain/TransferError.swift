@@ -5,6 +5,7 @@ enum TransferError: LocalizedError {
     case remote(Int)
     case denied(String)
     case invalidHTTPReply(String)
+    case install(InstallRefusal)
     /// The Vita is off, asleep or on another network: worth waiting for.
     static func isUnreachable(_ error: Error) -> Bool {
         guard let code = (error as? URLError)?.code else { return false }
@@ -20,6 +21,7 @@ enum TransferError: LocalizedError {
         case .fileChanged: return "O arquivo local mudou ou está indisponível."
         case .invalidReply: return "O Vita respondeu com dados inesperados."
         case .invalidHTTPReply(let info): return "Resposta inesperada do Vita. \(info)"
+        case .install(let refusal): return refusal.message
         case .keychain: return "Não foi possível salvar o pareamento com segurança."
         case .differentDevice: return "Esta transferência pertence a outro Vita."
         case .denied(let reason):

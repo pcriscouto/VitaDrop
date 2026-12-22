@@ -60,6 +60,8 @@ scripts/vita-preview.sh                                              # PNG de ca
   - `POST .../finish` confere e publica o arquivo.
   - O receptor calcula o SHA-256 enquanto recebe e guarda o estado a cada bloco. Por isso a conferência final não relê o arquivo.
 - **Arquivos (`/v2/directories`, `/v2/file`, `/v2/read`, `/v2/mutations`):** listar, criar pastas, ler, copiar, mover e apagar, sempre conferindo o SHA-256 informado. Os caminhos do próprio receptor e `ur0:` ficam protegidos.
+- **Instalação (`/v2/install`):** `POST` com o caminho e o SHA-256 de um `.vpk` que já está no Vita. O receptor confere o ZIP inteiro (`infrastructure/vpk.c`), pede ✕ no console **sempre**, extrai para `data/VitaDrop/install`, gera o `head.bin` e entrega ao instalador do sistema (`scePromoterUtilityPromotePkgWithRif`). A resposta sai só no fim. Recusas voltam como 422 com um código `vpk_…`. No Mac, uma pasta faz o papel do instalador.
+- **Acesso total do app:** desde a 1.40, o `eboot.bin` é `UNSAFE`, porque o instalador do sistema não atende apps comuns. Com isso, todo arquivo criado precisa dar leitura e escrita ao sistema (`0006`); sem elas o console devolve `80010016`. O Mac não mostra esse erro. O plugin não instala nada.
 - **Lixeira (`/v2/trash`):** `POST` move um arquivo ou pasta para `data/VitaDrop/trash/<id>` no mesmo cartão; `GET` lista; `DELETE` esvazia. Em `/v2/trash/<id>`, `POST` restaura e `DELETE` apaga de vez. O caminho original fica em `state/trash-<id>`, gravado antes da mudança. O que passa de 7 dias sai quando o servidor inicia ou a lista é aberta. Pastas de primeiro nível são recusadas. A operação `delete` de `/v2/mutations` continua definitiva e só serve para concluir uma mudança de pasta já conferida.
 
 ## Desempenho no Vita

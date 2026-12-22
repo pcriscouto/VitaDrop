@@ -61,6 +61,15 @@ Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e qu
 - **Pelo iPhone:** use **Mover** ou **Localizar** no cartão do arquivo entregue, ou a aba **Explorar** para navegar nas pastas do Vita.
 - **Excluir e desfazer:** o que você exclui pelo iPhone vai para a **lixeira do Vita** e fica lá por 7 dias. Em **Explorar**, toque no ícone de lixeira para restaurar, apagar de vez ou esvaziar. Enquanto está na lixeira, o item ainda ocupa espaço no cartão.
 
+## Instale um VPK pelo iPhone
+
+1. Envie o arquivo `.vpk`, pelo VitaDrop ou pelo menu Compartilhar.
+2. No arquivo entregue, em **Histórico** ou em **Explorar**, toque em **Instalar no Vita**.
+3. O Vita mostra o nome do app, o tamanho e se ele pede **acesso total ao console**. Confira e aperte **✕** para instalar ou **○** para recusar. Há 90 segundos para responder.
+4. Não feche o VitaDrop durante a instalação. No fim, o iPhone oferece mover o VPK para a lixeira.
+
+**Instale só apps de quem você confia.** Um app com acesso total pode fazer qualquer coisa no console, e o VitaDrop não sabe dizer se ele é bom ou ruim. O VitaDrop recusa VPKs danificados, os que tentam gravar fora da própria pasta e os que usam o código de um jogo da loja, do sistema ou do próprio VitaDrop. Para atualizar o VitaDrop, use o VitaShell.
+
 ## 6. Deixe o iPhone abrir o VitaDrop (experimental)
 
 O **VitaDrop Core** é um plugin que funciona como uma campainha. Quando você envia pelo iPhone, ele abre o VitaDrop no Vita, o arquivo chega e o app se fecha sozinho. Funcionou num Vita Slim, mas foi testado em um console só. Uma versão antiga, bem maior, impediu um Vita Slim de ligar até ser removida. Não pule a cópia de segurança.

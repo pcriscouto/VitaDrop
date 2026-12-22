@@ -55,6 +55,9 @@ struct BatchView: View {
                                 if let error = item.error { Text(error).font(.caption).foregroundStyle(Vita.warn) }
                                 if item.state == .verified || item.state == .identical, let record = item.record {
                                     Text(record.remotePath).font(.caption2).foregroundStyle(.secondary)
+                                    if InstallButton.offers(record.name) {
+                                        InstallButton(device: device, path: record.remotePath).disabled(model.busy)
+                                    }
                                     HStack {
                                         Button("Localizar", systemImage: "magnifyingglass") {
                                             locating = LocateItem(batch: batch.id, id: item.id, record: record)
