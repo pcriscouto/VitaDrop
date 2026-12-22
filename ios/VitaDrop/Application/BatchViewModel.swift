@@ -70,6 +70,39 @@ final class BatchViewModel {
             } catch { message = error.localizedDescription }
         }
     }
+    /// Takes one share from the share sheet, already meant to be sent. The
+    /// share's name is the batch's, so a repeat after a crash is harmless.
+    func receive(_ entry: URL, from inbox: SharedInbox, failed: @escaping () -> Void) {
+        guard !busy else { return }
+        let id = entry.lastPathComponent
+        if batches.contains(where: { $0.id == id }) { inbox.remove(entry); return }
+        busy = true
+        message = "Preparando arquivos…"
+        let target = destination, fingerprint = device.fingerprint, staging = staging
+        task = Task {
+            defer { busy = false }
+            do {
+                let items = try await Task.detached {
+                    try BatchImporter.prepare(try inbox.files(in: entry), destination: target, fingerprint: fingerprint, staging: staging).items
+                }.value
+                let batch = TransferBatch(id: id, destination: target, fingerprint: fingerprint, items: items, queued: true)
+                do { try await repository.save(batch) }
+                catch {
+                    for item in items {
+                        if let record = item.record { try? FileManager.default.removeItem(at: staging.appendingPathComponent(record.localName)) }
+                    }
+                    throw error
+                }
+                batches.append(batch)
+                inbox.remove(entry)
+                message = "Fila preparada."
+            } catch {
+                message = "O que você compartilhou não entrou na fila. " + error.localizedDescription
+                if case TransferError.fileTooLarge = error { inbox.remove(entry) }
+                failed()
+            }
+        }
+    }
     func send(_ id: String, automatic: Bool = false) {
         guard !busy, let index = batches.firstIndex(where: { $0.id == id }) else { return }
         if !automatic { onManualSend?() }

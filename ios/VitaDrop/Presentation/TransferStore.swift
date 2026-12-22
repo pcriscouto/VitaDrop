@@ -31,6 +31,10 @@ final class TransferStore {
     private var task: Task<Void, Never>?
     private var doorbell: Task<Void, Never>?
     private(set) var ringing = false
+    private let inbox = SharedInbox()
+    private var queueLoaded = false
+    /// Not tried again until the person returns to the app.
+    private var refusedShares: Set<String> = []
     private let folder: URL
     private var recordURL: URL { folder.appendingPathComponent("transfer.json") }
 
@@ -55,12 +59,36 @@ final class TransferStore {
         model.onManualSend = { [weak self] in self?.automaticTries = 0 }
         model.onPause = { [weak self] in self.map { $0.automaticTries = Self.triesLimit } }
         queue = model
-        Task { await model.load(); deliverQueued() }
+        queueLoaded = false
+        Task {
+            await model.load()
+            guard queue === model else { return }
+            queueLoaded = true
+            takeShared()
+            deliverQueued()
+        }
     }
 
     private func workEnded() {
         if let sighting = pendingSighting { adopt(sighting) }
+        takeShared()
         deliverQueued()
+    }
+
+    /// One share at a time; the end of each one calls for the next.
+    private func takeShared() {
+        guard let inbox else { return }
+        let waiting = inbox.waiting().filter { !refusedShares.contains($0.lastPathComponent) }
+        guard let entry = waiting.first else { return }
+        guard let queue else {
+            message = "Há arquivos compartilhados esperando. Pareie seu Vita para enviar."
+            return
+        }
+        guard queueLoaded, !working else { return }
+        queue.receive(entry, from: inbox) { [weak self] in
+            self?.refusedShares.insert(entry.lastPathComponent)
+            if let text = self?.queue?.message { self?.message = text }
+        }
     }
 
     /// Sends what is waiting, one thing at a time, while the Vita is around.
@@ -181,6 +209,8 @@ final class TransferStore {
 
     func returnedToForeground() {
         automaticTries = 0
+        refusedShares = []
+        takeShared()
         startLocating()
     }
 

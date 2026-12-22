@@ -41,6 +41,7 @@ scripts/vita-preview.sh                                              # PNG de ca
 - **Cliente Swift:** usa a implementação Swift real contra o receptor do Mac, com interrupção, retomada, lixeira, fila com o Vita ausente e conferência independente do SHA-256.
 - **Campainha no Mac:** `vitadrop-host --doorbell N` roda o mesmo protocolo do plugin. O teste cobre desafio repetido, estranho, app ocupado, toque duplo, revogação e pacotes malformados. Abrir o app de verdade só o console mostra.
 - **Descoberta no Mac:** com `--auto-confirm --ip <IP da rede> --mdns-port 5353`, dá para ver o receptor com `dns-sd -B _vitadrop._tcp`. O teste cobre pacotes mDNS malformados.
+- **Menu Compartilhar:** `ShareUITests` abre o Fotos num simulador com fotos, compartilha uma e confere que ela chegou à fila (esquema `VitaDropHardware`).
 - **Prévias:** `vita-preview.sh` compila a interface do Vita sobre um substituto do `vita2d` e desenha cada estado em `build/vita-preview/`. A prova final é sempre o console.
 
 ## Protocolo (resumo)
@@ -52,6 +53,7 @@ scripts/vita-preview.sh                                              # PNG de ca
 - **Por que não receber no plugin:** o SceShell tem cerca de 50 MB para tudo e quase nada livre. Até a 1.32 o plugin era o receptor inteiro, com mais de 1 MB. A 1.31 impediu o console de ligar. A 1.32 desistiu por ler pouca memória livre, mas essa leitura não vale na tela inicial: na 1.33 ela deu −1024 KB com o console funcionando. A falta de memória é a causa provável, não confirmada. O plugin atual não usa heap nem estado da biblioteca C, e o build falha se ele passar de 64 KB.
 - **Carga do plugin:** a tela inicial carrega os plugins antes da biblioteca de rede. Por isso todas as importações são opcionais (`_stub_weak`); uma única rígida faz o sistema recusar o plugin sem avisar. `scripts/check-core-imports.py` confere isso a cada build. A primeira linha do `core.log` é gravada antes de tudo: sem ela, o plugin não foi carregado.
 - **Trava de partida:** o plugin apaga `core.armed` antes de qualquer outra coisa e só o recria depois de 30 s ouvindo sem falha. Sem o arquivo, `module_start` encerra na hora. Até lá, `core.retry` guarda mais uma tentativa, para que desligar o Vita cedo não conte como falha. Assim, uma falha custa no máximo duas partidas do console. `core.ready` diz ao app que a campainha está ouvindo nesta partida.
+- **Menu Compartilhar (`VitaDropShare`):** a extensão só copia os arquivos para `Inbox/<id>` no grupo `group.com.pedrocouto.vitadrop`; uma pasta `.partial` ainda está sendo copiada. O app a transforma num lote com o mesmo id, já na fila, ao abrir. O grupo precisa existir na conta de desenvolvedor; sem ele, a compilação para o iPhone falha na assinatura.
 - **Transferência (`/v2/transfers/<id>`):**
   - `PUT` declara nome, tamanho, SHA-256 e destino.
   - `PUT .../data` envia blocos de até `block_max` bytes (32 MiB). Receptores antigos aceitam 4 MiB.

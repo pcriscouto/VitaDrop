@@ -53,6 +53,8 @@ Você tem 90 segundos para responder. Se o tempo acabar, escaneie de novo. Para 
 
 Durante o envio, o Vita mostra o percentual, a velocidade, o tempo restante e quanto já chegou. No fim, os dois aparelhos mostram **Recebido e verificado**: o SHA-256 do arquivo no Vita bate com o do iPhone.
 
+**Pelo menu Compartilhar:** no Fotos, no Arquivos ou em outro app, toque em **Compartilhar** e escolha **Enviar ao PS Vita**. Se não aparecer, toque em **Mais** e ative-o. O arquivo entra na fila, e o envio começa quando você abrir o VitaDrop no iPhone. Caracteres que o Vita não aceita no nome viram um traço. Fotos vão no formato original: o Vita não abre HEIC.
+
 ## 5. Organize os arquivos
 
 - **Mover para outra pasta pelo Vita:** depois de um recebimento, aperte **□ Mover para pasta**. Navegue com o direcional, entre nas pastas com **✕**, volte com **○**, troque entre `ux0:` e `uma0:` com **L/R** e confirme com **□ Mover aqui**.

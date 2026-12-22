@@ -99,6 +99,51 @@ final class IntegrationTests: XCTestCase {
     }
 
     @MainActor
+    func testSharedFilesJoinTheQueue() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = SharedInbox(root: root.appendingPathComponent("Inbox"))
+        XCTAssertEqual(inbox.waiting(), [])
+        let source = root.appendingPathComponent("a.bin")
+        try Data("a".utf8).write(to: source)
+        let folder = try inbox.begin()
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: folder)
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: folder)
+        XCTAssertEqual(inbox.waiting(), [], "a share still being copied was offered")
+        XCTAssertEqual(inbox.waiting(now: .now.addingTimeInterval(90_000)), [])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path), "an abandoned share was kept")
+        let second = try inbox.begin()
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: second)
+        try SharedInbox.place(source, named: "Fatura: junho.pdf", in: second)
+        try inbox.commit(second)
+        let entry = try XCTUnwrap(inbox.waiting().first)
+        // Whatever comes out of safeName, the importer must accept.
+        for name in ["", "...", ".oculto", "a/b", " x ", "tab\tulado.txt", String(repeating: "ç", count: 200) + ".vpk",
+                     "x." + String(repeating: "y", count: 200), "fim."] {
+            let named = root.appendingPathComponent("nomes").appendingPathComponent(SharedInbox.safeName(name))
+            try FileManager.default.createDirectory(at: named.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("n".utf8).write(to: named)
+            XCTAssertNoThrow(try LocalFileImporter.importFile(named, into: root), name)
+        }
+        let device = PairedDevice(host: "192.168.0.2", port: 1, fingerprint: String(repeating: "a", count: 64), token: "t")
+        let presence = Presence()
+        await presence.set(false)
+        let model = BatchViewModel(device: device, root: root, remote: ScriptedRemote(presence: presence))
+        func settle() async throws { while model.busy { try await Task.sleep(for: .milliseconds(20)) } }
+        model.receive(entry, from: inbox) { XCTFail("refused") }; try await settle()
+        XCTAssertEqual(model.firstQueued?.items.map(\.relativePath), ["Fatura- junho (2).pdf", "Fatura- junho.pdf"])
+        XCTAssertEqual(inbox.waiting(), [])
+        model.send(entry.lastPathComponent, automatic: true); try await settle()
+        XCTAssertEqual(model.batches.first?.finished, 2)
+        // The same share again, as after a crash before it was removed.
+        try FileManager.default.createDirectory(at: entry, withIntermediateDirectories: true)
+        model.receive(entry, from: inbox) { XCTFail("refused") }; try await settle()
+        XCTAssertEqual(model.batches.count, 1)
+        XCTAssertEqual(inbox.waiting(), [])
+    }
+
+    @MainActor
     private func exerciseQueue(device: PairedDevice, client: TransferClient) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let source = root.appendingPathComponent("Batch")

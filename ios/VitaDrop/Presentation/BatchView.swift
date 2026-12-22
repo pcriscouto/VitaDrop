@@ -147,3 +147,24 @@ private struct BatchSummary: View {
         .padding(.vertical, 6)
     }
 }
+
+extension QueueState {
+    var symbol: String {
+        switch self {
+        case .waiting: "clock"
+        case .sending: "arrow.up.circle.fill"
+        case .verified: "checkmark.seal.fill"
+        case .identical: "equal.circle.fill"
+        case .pending: "exclamationmark.circle.fill"
+        case .skipped: "arrow.uturn.right.circle"
+        case .failed: "xmark.octagon.fill"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .verified, .identical, .sending: Vita.aqua
+        case .pending, .failed: Vita.warn
+        case .waiting, .skipped: Vita.muted
+        }
+    }
+}
